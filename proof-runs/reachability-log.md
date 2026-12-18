@@ -17,6 +17,7 @@ each run. Tickets under epic 1170 name each run.
 | `71a8dd694b70` | reachability-001d | 2 | Stop: `hsound.bound` destructuring correct; value arguments omitted | `.tmp/reachability-001d-live/` | 1185 |
 | `4cdee38f66dd` | reachability-001e | 2 | Stop: `h_gap` value argument supplied as a proof, repeated | `.tmp/reachability-001e-live/` | 1186 |
 | `5b002cd433a5` | reachability-001e | 3 | Stop: two-block prose response not compiled, then `h_gap` repeat | `.tmp/reachability-001e-live-manual/` | 1186 |
+| `54898854f5a6` | reachability-001e | 3 | Stop on fragment; 16k-token requests and `high` reasoning confirmed on the 64k pod | `.tmp/reachability-001e-live-64k/` | 1186 |
 | `13d9f2dc8b3a` / `cfffd14e124e` / `687a4e529861` | reachability-001e | 1 | Transport stops while wiring reasoning effort; see below | `.tmp/reachability-001e-live-aligned/` | 1186 |
 | `4d62346da439` | reachability-001e | 3 | Stop: first error fixed by the retry, second `rcases` error repeated | `.tmp/reachability-001e-live-shellloop/` | 1186 |
 
@@ -50,10 +51,17 @@ model card:
 - Field guidance: paste the verbatim failing goal and the exact local
   definitions; fully specified asks produce correct-shape proofs.
 
-Boundaries outside the script: the tracked pod serves `--max-model-len 8192`,
-so `reasoning_effort high` exhausts its token budget before emitting an answer;
-runs currently use `none`. Raising the window needs a pod recreate, which is a
-user lifecycle decision and is not performed by this work.
+Boundaries outside the script: the tracked pod originally served
+`--max-model-len 8192`, so `reasoning_effort high` exhausted its token budget
+before emitting an answer. The user ordered a pod recreate at 64k
+(`b660cf7`): run `runpodctl pod update` cannot change docker args, so the pod
+was stopped, deleted, and recreated as `kjemc812jqz5fs` with
+`--max-model-len 65536`. Run `54898854f5a6` then confirmed 16,000-token
+completion requests with `high` reasoning complete on the server (two
+`length` stops at 16k, one finished answer of 8,491 tokens at 39.6 seconds),
+so the window change is proven in production. The remaining failure is again
+proof-design: the finished candidate omitted the fixed import and definition
+preamble.
 
 ## Current state
 

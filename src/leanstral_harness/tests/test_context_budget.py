@@ -42,9 +42,9 @@ class ContextBudgetTests(unittest.TestCase):
 
     def test_defaults_match_served_window_and_eighty_percent(self) -> None:
         task = replace(self.task, context_window=DEFAULT_CONTEXT_WINDOW, context_budget=DEFAULT_CONTEXT_BUDGET)
-        self.assertEqual((task.context_window, task.context_budget), (8192, 0.8))
-        # 8192 * 0.8 = 6553; a 2,500-character prompt estimates 1,000 tokens.
-        self.assertEqual(completion_cap(task, self.messages), 6553 - 1000)
+        self.assertEqual((task.context_window, task.context_budget), (65536, 0.8))
+        # 65536 * 0.8 = 52428, so the task's own 8,000 limit now binds.
+        self.assertEqual(completion_cap(task, self.messages), 8000)
 
     def test_cap_leaves_exactly_the_budget_headroom(self) -> None:
         cap = completion_cap(self.task, self.messages)
@@ -88,7 +88,7 @@ class ContextBudgetTests(unittest.TestCase):
             initial_prompt="Prove it.", retry_budget=1, response_budget=2,
             project_root=self.root, max_tokens=1024,
         )
-        # The task's own 1,024 limit is below the 5,553-token budget headroom, so it stands.
+        # The task's own 1,024 limit is below the 51,428-token budget headroom, so it stands.
         self.assertEqual(completion_cap(legacy, self.messages), 1024)
 
     def test_validation_rejects_bad_window_and_budget(self) -> None:
@@ -101,7 +101,7 @@ class ContextBudgetTests(unittest.TestCase):
         del document["context_window"]
         del document["context_budget"]
         loaded = validate_task(document)
-        self.assertEqual((loaded.context_window, loaded.context_budget), (8192, 0.8))
+        self.assertEqual((loaded.context_window, loaded.context_budget), (65536, 0.8))
 
 
 if __name__ == "__main__":
