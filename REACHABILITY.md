@@ -254,9 +254,7 @@ secret material.
 
 ## Selected second milestone
 
-**Status: specified, not proved.** The fixed candidate is
-`proof-tasks/reachability-002.json`. It adds the global event frame and the
-empty-history invariant without changing `Reachability.acceptorView_reports`.
+**Status: proved and integrated.** `Reachability.emptyHistory_inv` and `Reachability.step_frames` are in `lean/UPaxos/GlobalFrame.lean`, imported by `lean/PaxosMembership.lean`, and audited in `lean/Audit.lean`. The empty-history theorem is axiom-free; framing uses `[propext, Classical.choice, Quot.sound]` from the existing classical value update. No `sorryAx` is present.
 
 ### Source boundary
 
@@ -306,10 +304,7 @@ Turner's single-fact additions:
 | `acceptance i a b` | `accepted j x c` becomes `P.accepted j x c ∨ (j = i ∧ x = a ∧ c = b)`. |
 | `choice i b` | `chosen j c` becomes `P.chosen j c ∨ (j = i ∧ c = b)`. Epoch/quorum-sequence extension is deferred to milestone 6. |
 
-`Step S P Q` is exactly `∃ e, Q = update S P e`. It is the **raw global event
-relation**, not yet the guarded protocol relation: no quorum, no-acceptance,
-freshness, acceptance-guard, choice-epoch, or maximum-bound-report premise is
-asserted. Those guards and preservation proofs are milestones 3-6. In
+`Step S P Q` requires `P` to use `S`'s static order, topology, and epoch functions, then is exactly `∃ e, Q = update S P e`. The static-alignment conjunct is necessary because `update` installs `S`'s static fields; without it, `StaticFrame P Q` would be false for arbitrary `P`. It is the **raw global event relation**, not yet the guarded protocol relation: no quorum, no-acceptance, freshness, acceptance-guard, choice-epoch, or maximum-bound-report premise is asserted. Those guards and preservation proofs are milestones 3-6. In
 particular, multi-promise is a typed event but currently has no history effect;
 it must not be cited as a suffix-promise proof.
 
@@ -401,9 +396,11 @@ noncomputable def update (S : StaticProtocol A B V) (P : Paxos A B V)
         @ite V (j = i ∧ c = b) (Classical.propDecidable _) v (P.value j c)
     | _ => P.value
 
-/-- The raw one-step global relation; no protocol guard is asserted here. -/
+/-- The raw one-step global relation. The source history must already use the
+fixed protocol's static fields; message-level guards remain later obligations. -/
 def Step (S : StaticProtocol A B V) (P Q : Paxos A B V) : Prop :=
-  ∃ e, Q = update S P e
+  P.lt = S.order.lt ∧ P.topology = S.topology ∧ P.epochs = S.epochs ∧
+    ∃ e, Q = update S P e
 
 /-- The static order, topology, and epoch functions are framed. -/
 def StaticFrame (P Q : Paxos A B V) : Prop :=

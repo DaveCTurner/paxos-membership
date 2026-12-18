@@ -7,3 +7,4 @@ import UPaxos.Acceptor
 import UPaxos.Ballot
 import UPaxos.AppendOnly
 import UPaxos.Reachability
+import UPaxos.GlobalFrame

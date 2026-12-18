@@ -15,3 +15,5 @@ import PaxosMembership
 #print axioms next_ballot
 #print axioms AppendOnly.prefix_stable_under_extension
 #print axioms Reachability.acceptorView_reports
+#print axioms Reachability.emptyHistory_inv
+#print axioms Reachability.step_frames
