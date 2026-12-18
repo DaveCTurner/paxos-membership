@@ -17,3 +17,4 @@ import PaxosMembership
 #print axioms Reachability.acceptorView_reports
 #print axioms Reachability.emptyHistory_inv
 #print axioms Reachability.step_frames
+#print axioms Reachability.freePromise_inv
