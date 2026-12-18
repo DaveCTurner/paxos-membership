@@ -517,14 +517,22 @@ A concrete non-vacuity witness is preserved at
 the updated history satisfies `Inv`, and proves the new `promisedPrev` report is
 present. Its audit has no `sorryAx`.
 
-The multi-promise half of milestone 3 remains open. The first full
-`1.0/none` experiment for `proof-tasks/reachability-003.json` exhausted all 12
-responses without compiling (`36e77c455f45`). The committed work package also
-underspecifies the epoch guard for `Pipeline.Inv`: it supplies a bound at
-`slot i` while the invariant requires a bound at `slot (min i known)`, and it
-does not state the value/maximum guards identified above. That task must be
-corrected before any further multi-promise experiment; no Pipeline candidate
-from that experiment was integrated.
+The multi-promise half of milestone 3 is proved and integrated as the
+pipeline-level suffix transition. `Reachability.multiPromise_inv` and
+`Reachability.addMultiPromise` are proved in `lean/UPaxos/PipelineTransitions.lean`,
+imported by `lean/PaxosMembership.lean`, and audited in `lean/Audit.lean`; its
+audit is axiom-free. The theorem carries the corrected active-instance guard
+`i ≤ known` (so the Turner era bound at `slot i` is exactly the
+`Pipeline.Inv` bound at `slot (min i known)`) plus the no-acceptance guard
+`∀ j c, i ≤ j → ¬ accepted j a c`, which the first `1.0/none` experiment's
+counterexample (`36e77c455f45`) showed was required. A non-vacuity witness is
+preserved in `proof-runs/reachability-003c-witness.lean`: it builds an
+empty-suffix pipeline over the free-promise history, applies the guarded
+multi-promise at instance 0, proves the updated pipeline satisfies `Inv`, and
+demonstrates the pipelining mechanism — the suffix promise expands to
+`promisedFree` at instance 5 via `Pipeline.suffix_unbounded`. No Pipeline
+candidate from the experiment was integrated; the production theorem is the
+manual proof.
 
 ## Selected fourth milestone: proposal transition
 
