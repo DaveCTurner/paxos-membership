@@ -23,6 +23,7 @@ class Task:
     output_dir: Path | None = None
     model: str | None = None
     max_tokens: int = 2048
+    fixed_source: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -35,6 +36,7 @@ class Task:
             "output_dir": str(self.output_dir) if self.output_dir else None,
             "model": self.model,
             "max_tokens": self.max_tokens,
+            "fixed_source": self.fixed_source,
         }
 
 
@@ -87,6 +89,9 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
     max_tokens = value.get("max_tokens", 2048)
     if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
         raise TaskValidationError("max_tokens must be a positive integer")
+    fixed_source = value.get("fixed_source")
+    if fixed_source is not None and (not isinstance(fixed_source, str) or not fixed_source.strip()):
+        raise TaskValidationError("fixed_source must be a non-empty string when present")
     return Task(
         task_id=_text(value["task_id"], "task_id"),
         intended_theorem=_text(value["intended_theorem"], "intended_theorem"),
@@ -97,6 +102,7 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
         output_dir=output_dir,
         model=model,
         max_tokens=max_tokens,
+        fixed_source=fixed_source,
     )
 
 

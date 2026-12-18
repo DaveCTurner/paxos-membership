@@ -5,5 +5,6 @@
   "retry_budget": 2,
   "response_budget": 4,
   "max_tokens": 8000,
-  "project_root": "../lean"
+  "project_root": "../lean",
+  "fixed_source": "import UPaxos.Paxos\nimport UPaxos.Acceptor\n\nnamespace Reachability\n\nvariable {A V : Type}\n\n/-- One fixed acceptor and slot viewed as a partial Paxos history.  Proposal,\nchoice, and value facts are intentionally not asserted by this view. -/\ndef acceptorView (T : Topology A) (i : Nat) (a : A)\n    (h : History V) (v0 : V) : Paxos A Nat V where\n  lt := Nat.lt\n  topology := T\n  epochs := ⟨id, fun _ => i⟩\n  promisedFree := fun _ x b => x = a ∧ h.free b\n  promisedPrev := fun _ x b c => x = a ∧ ∃ v, h.bound b c v\n  proposed := fun _ _ => False\n  accepted := fun _ x b => x = a ∧ ∃ v, h.voted b v\n  chosen := fun _ _ => False\n  value := fun _ _ => v0\n\n/-- The report clauses of `CoreInv`, for the partial single-acceptor view. -/\ntheorem acceptorView_reports {s : Acceptor V} {h : History V}\n    (trace : Acceptor.Trace s h) (T : Topology A) (i : Nat) (a : A) (v0 : V) :\n    let P := acceptorView T i a h v0\n    (∀ j x b c, P.promisedFree j x b → c < b → ¬ P.accepted j x c) ∧\n    (∀ j x b c, P.promisedPrev j x b c →\n      c < b ∧ P.accepted j x c ∧\n      ∀ d, c < d → d < b → ¬ P.accepted j x d)"
 }

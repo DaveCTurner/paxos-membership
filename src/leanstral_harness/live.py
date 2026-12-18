@@ -61,13 +61,20 @@ def _failing_candidate(parent: Attempt) -> str:
     return "\n\n".join(f"Unselected block {block['index']}:\n{block['text']}" for block in blocks)
 
 
+def _fixed_source_section(task: Task) -> str:
+    if task.fixed_source is None:
+        return ""
+    return f"\nFixed Lean source and context:\n```lean\n{task.fixed_source}\n```\n"
+
+
 def build_retry_messages(task: Task, parent: Attempt, instruction: str) -> list[dict[str, Any]]:
     return [{
         "role": "user",
         "content": (
             "The intended proposition and all premises are fixed. Do not add axioms, "
             "premises, placeholders, or change the theorem statement.\n\n"
-            f"Intended theorem:\n{task.intended_theorem}\n\n"
+            f"Intended theorem:\n{task.intended_theorem}\n"
+            f"{_fixed_source_section(task)}\n"
             f"Failing candidate:\n{_failing_candidate(parent)}\n\n"
             f"Complete exact compiler diagnostic:\n{diagnostic_text(parent)}\n\n"
             f"Instruction: {instruction}\n"
@@ -79,7 +86,8 @@ def _initial_messages(task: Task) -> list[dict[str, Any]]:
     return [{
         "role": "user",
         "content": (
-            f"{task.initial_prompt}\n\nThe intended theorem is fixed:\n{task.intended_theorem}\n\n"
+            f"{task.initial_prompt}\n\nThe intended theorem is fixed:\n{task.intended_theorem}\n"
+            f"{_fixed_source_section(task)}\n"
             "Do not add axioms, premises, or placeholders. Return exactly one complete Lean fenced block."
         ),
     }]
@@ -206,7 +214,7 @@ def run_live(
             selection_valid = False
 
         structural = check_structure(selected.text) if selected else StructuralResult(True)
-        fidelity = assess_fidelity(task.intended_theorem, selected.text) if selected else Fidelity("unknown", "no candidate selected")
+        fidelity = assess_fidelity(task.intended_theorem, selected.text, fixed_source=task.fixed_source) if selected else Fidelity("unknown", "no candidate selected")
         compilation = None
         if selected is not None and structural.accepted:
             compilation = compile_candidate(

@@ -23,48 +23,110 @@ class Fidelity:
 
 
 _HEADER = re.compile(r"\b(?:theorem|lemma)\s+([A-Za-z_][\w'.]*)(.*?)(?=:=|\Z)", re.DOTALL)
+_NAMESPACE = re.compile(r"\bnamespace\s+([A-Za-z_][\w.]*)")
 
 
-def _header(code: str) -> tuple[str, str] | None:
-    match = _HEADER.search(code)
-    if match is None:
-        return None
-    return match.group(1), re.sub(r"\s+", " ", match.group(0)).strip()
+def _normalized_header(match: re.Match[str]) -> str:
+    return re.sub(r"\s+", " ", match.group(0)).strip()
 
 
-def assess_fidelity(intended_theorem: str, candidate: str) -> Fidelity:
-    """Compare theorem declaration headers, never proof bodies or prose.
+def _has_proof(code: str, match: re.Match[str]) -> bool:
+    return code[match.end() :].lstrip().startswith(":=")
 
-    The intended theorem is the complete declaration through ``:=``.  An exact
-    header match establishes statement fidelity only, not mathematical truth.
-    A changed name, result type, or binder list is semantic drift.  Missing or
-    unparseable declaration structure remains unknown and requires review.
+
+def _local_name(name: str) -> str:
+    return name.rsplit(".", 1)[-1]
+
+
+def _signature(header: str, name: str) -> str:
+    return header[header.index(name) + len(name) :].strip()
+
+
+def _leading_binders(header: str, name: str) -> list[str]:
+    rest = _signature(header, name)
+    binders: list[str] = []
+    while rest.startswith(("{", "(")):
+        opening = rest[0]
+        closing = "}" if opening == "{" else ")"
+        depth = 0
+        end = None
+        for index, character in enumerate(rest):
+            if character == opening:
+                depth += 1
+            elif character == closing:
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+        if end is None:
+            break
+        binders.append(rest[:end])
+        rest = rest[end:].strip()
+    return binders
+
+
+def assess_fidelity(
+    intended_theorem: str,
+    candidate: str,
+    *,
+    fixed_source: str | None = None,
+) -> Fidelity:
+    """Compare theorem declarations, never proof bodies or prose.
+
+    ``fixed_source`` supplies the authoritative imports, definitions, and
+    declaration. Without it, ``intended_theorem`` must itself contain the full
+    declaration through ``:=``. An exact name/binder/conclusion match establishes
+    statement fidelity only, not mathematical truth. Missing or unparseable fixed
+    structure remains unknown and requires review.
     """
-    intended_code = mask_non_code(intended_theorem)
     candidate_code = mask_non_code(candidate)
-    intended = _header(intended_code)
-    if intended is None or ":=" not in intended_code:
-        return Fidelity("unknown", "intended theorem is not a complete declaration through :=")
-    matching = _header(candidate_code)
-    if matching is None or ":=" not in candidate_code:
+    complete = [match for match in _HEADER.finditer(candidate_code) if _has_proof(candidate_code, match)]
+    if not complete:
         return Fidelity("unknown", "candidate has no complete theorem declaration through :=")
-    declarations = list(_HEADER.finditer(candidate_code))
-    same_name = [item for item in declarations if item.group(1) == intended[0]]
-    if len(same_name) == 1:
-        match = same_name[0]
-        actual = (match.group(1), re.sub(r"\s+", " ", match.group(0)).strip())
-    elif len(declarations) == 1:
-        actual = matching
+
+    if fixed_source is None:
+        intended_code = mask_non_code(intended_theorem)
+        intended_match = _HEADER.search(intended_code)
+        if intended_match is None or not _has_proof(intended_code, intended_match):
+            return Fidelity("unknown", "intended theorem is not a complete declaration through :=")
+        intended_name = intended_match.group(1)
+        allowed_names = {intended_name}
     else:
-        return Fidelity("unknown", "candidate declaration name does not uniquely match the intended theorem")
-    if actual == intended:
-        return Fidelity("verified", "theorem name, binders, and result type match the intended declaration")
-    intended_binders = intended[1].count("(")
-    actual_binders = actual[1].count("(")
+        fixed_code = mask_non_code(fixed_source)
+        local = _local_name(intended_theorem.strip())
+        fixed_matches = [match for match in _HEADER.finditer(fixed_code) if _local_name(match.group(1)) == local]
+        if len(fixed_matches) != 1:
+            return Fidelity("unknown", "fixed source does not contain one parseable theorem declaration")
+        intended_match = fixed_matches[0]
+        intended_name = intended_match.group(1)
+        allowed_names = {intended_name, local, intended_theorem.strip()}
+        namespace = _NAMESPACE.search(fixed_code)
+        if namespace is not None:
+            allowed_names.add(f"{namespace.group(1)}.{local}")
+
+    intended_header = _normalized_header(intended_match)
+    local = _local_name(intended_name)
+    same_name = [match for match in complete if _local_name(match.group(1)) == local]
+    if len(same_name) == 1:
+        actual_match = same_name[0]
+    elif len(complete) == 1:
+        actual_match = complete[0]
+    else:
+        return Fidelity("unknown", "candidate declaration name does not uniquely match the fixed theorem")
+    actual_name = actual_match.group(1)
+    actual_header = _normalized_header(actual_match)
+    if actual_name in allowed_names and _signature(actual_header, actual_name) == _signature(intended_header, intended_name):
+        return Fidelity("verified", "theorem name, binders, and result type match the fixed declaration")
+
+    intended_binders = _leading_binders(intended_header, intended_name)
+    actual_binders = _leading_binders(actual_header, actual_name)
+    added_premises = len(actual_binders) > len(intended_binders) or any(
+        binder not in intended_binders for binder in actual_binders
+    )
     return Fidelity(
         "drift",
         "candidate theorem declaration differs from the fixed intended theorem",
-        added_premises=actual_binders > intended_binders,
+        added_premises=added_premises,
     )
 
 

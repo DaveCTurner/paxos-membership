@@ -13,8 +13,14 @@ Run the bounded live loop with:
 PYTHONPATH=src python3 -m leanstral_harness live --task .tmp/leanstral-smoke-task.json
 ```
 
-The optional task fields `output_dir` (relative to the task file), `model`, and
-`max_tokens` configure live execution. `--output-dir` overrides `output_dir`.
+The optional task fields `output_dir` (relative to the task file), `model`,
+`max_tokens`, and `fixed_source` configure live execution. `--output-dir`
+overrides `output_dir`. `fixed_source` is the complete fixed Lean source/context,
+including required imports, definitions, and the theorem declaration through its
+conclusion. It is included explicitly in the initial request and every targeted
+retry, even when a truncated response produced no candidate. Existing tasks
+without `fixed_source` continue to use `intended_theorem` as their fidelity
+baseline.
 The live loop reads the tracked pod state and API key from `.runpod/state/`.
 It never starts, stops, or otherwise mutates pods. Readiness means that
 `/v1/models` has returned a nonempty model list, not that a pod is running.
@@ -28,7 +34,11 @@ select a block by index with `--candidate-index`. Structural checks reject
 must also be free of `sorryAx`.
 
 Retries are bounded by the task's retry and response budgets. A targeted retry
-contains the fixed theorem, the exact failing candidate and compiler output, and
+contains the fixed source, the exact failing candidate and compiler output, and
 one narrow instruction. Repeating a diagnostic fingerprint stops local retries.
-Statement drift is rejected, while uncertainty about statement fidelity remains
-`semantic_review_required` and is never reported as proved.
+When `fixed_source` is present, candidate theorem names, binders, premises, and
+conclusions are compared with its declaration rather than with a qualified name
+alone. Added premises and changed conclusions are semantic drift. Missing or
+unparseable fixed structure remains `unknown` and requires semantic review; it
+is never reported as proved. Statement fidelity still does not establish
+mathematical correctness.
