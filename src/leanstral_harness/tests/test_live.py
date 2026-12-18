@@ -170,7 +170,7 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(records[0]["router"]["sent_in_attempt_id"], records[1]["attempt_id"])
         self.assertNotIn("diagnostic_sent_in_later_request", records[1]["router"])
 
-    def test_second_identical_fingerprint_stops_local_retries(self) -> None:
+    def test_repeated_fingerprint_keeps_cycling_until_budget(self) -> None:
         transport = FakeTransport([self.lean(THEOREM), self.lean(THEOREM), self.lean(THEOREM)])
 
         calls = 0
@@ -185,10 +185,13 @@ class LiveTests(unittest.TestCase):
 
         result = run_live(self.task, transport, self.output, compiler_runner=compiler)
         self.assertEqual(result.state, "proof_design_review_required")
-        self.assertEqual(len(transport.chat_calls), 2, json.dumps(self.records()))
+        self.assertEqual(len(transport.chat_calls), 3, json.dumps(self.records()))
         records = self.records()
         self.assertEqual(records[1]["router"]["classification"], "repeated_diagnostic")
+        self.assertEqual(records[1]["router"]["action"], "targeted_leanstral_retry")
         self.assertEqual(records[1]["repeated_diagnostic_count"], 2)
+        self.assertEqual(records[2]["router"]["action"], "stop")
+        self.assertIn("retry budget exhausted", records[2]["router"]["reason"])
         self.assertEqual(records[0]["router"]["diagnostic_fingerprints"], records[1]["router"]["diagnostic_fingerprints"])
 
     def test_compiling_sorry_is_structurally_rejected_without_compilation(self) -> None:

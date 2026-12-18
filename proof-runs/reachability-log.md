@@ -17,13 +17,19 @@ each run. Tickets under epic 1170 name each run.
 | `71a8dd694b70` | reachability-001d | 2 | Stop: `hsound.bound` destructuring correct; value arguments omitted | `.tmp/reachability-001d-live/` | 1185 |
 | `4cdee38f66dd` | reachability-001e | 2 | Stop: `h_gap` value argument supplied as a proof, repeated | `.tmp/reachability-001e-live/` | 1186 |
 | `5b002cd433a5` | reachability-001e | 3 | Stop: two-block prose response not compiled, then `h_gap` repeat | `.tmp/reachability-001e-live-manual/` | 1186 |
+| `bd2fb86c231f` | reachability-001e | 1 | Stop: Cloudflare HTTP 524 before any model response | `.tmp/reachability-001e-live-64k-full/` | 1186 |
+| `4da0926ff0f0` | reachability-001e | 2 | Stop: full files, same `h_gap` value-argument error | `.tmp/reachability-001e-live-64k-retry/` | 1186 |
+| `607218e14b9d` | reachability-001e | 1 | **Compiled**, semantic review pending; 21,448 completion tokens (20,755 reasoning), 103.1 s | `.tmp/reachability-001e-live-64k-cycles/` | 1186 |
 | `54898854f5a6` | reachability-001e | 3 | Stop on fragment; 16k-token requests and `high` reasoning confirmed on the 64k pod | `.tmp/reachability-001e-live-64k/` | 1186 |
 | `13d9f2dc8b3a` / `cfffd14e124e` / `687a4e529861` | reachability-001e | 1 | Transport stops while wiring reasoning effort; see below | `.tmp/reachability-001e-live-aligned/` | 1186 |
 | `4d62346da439` | reachability-001e | 3 | Stop: first error fixed by the retry, second `rcases` error repeated | `.tmp/reachability-001e-live-shellloop/` | 1186 |
 
-No candidate has ever compiled, so no candidate axiom audit exists. The fixed
-theorem, definition, premises, and budgets have not changed across runs; only
-the task id and the appended proof-design constraint in the prompt changed.
+Run `607218e14b9d` produced the first compiling candidate: one request,
+21,448 completion tokens of which 20,755 were reasoning, 103.1 seconds, with
+statement fidelity verified, structural checks clean, and a candidate axiom
+audit of `[propext, Quot.sound]` (no `sorryAx`). The candidate is preserved at
+`proof-runs/reachability-001e-607218e14b9d.lean` and is awaiting human semantic
+review; it has not been integrated into production.
 
 ## Harness changes driven by the runs
 
@@ -35,6 +41,8 @@ the task id and the appended proof-design constraint in the prompt changed.
 | `19e105b9a295` | Request sizes near the served window | Each request capped so prompt plus completion stays at 80% of `context_window` | `6def55e` |
 | `5b002cd433a5` | Model saw paraphrased diagnostics; console silent | Retries now embed the `lake` command and raw output as a shell session; every request, response, compile result, and router decision logged to the terminal | `56b74d8` |
 | probe runs | Requests used temperature 0, no reasoning channel, no timeout bound | Temperature 1.0, `reasoning_effort`, separate `reasoning` channel, 30-second request timeout | `56b74d8` |
+| `4da0926ff0f0` | Repeated fingerprint stopped the loop at cycle 2 with 10 retries unused | Repeats now request a changed approach and continue to the task budget | pending |
+| `54898854f5a6` | Task clipped completions at 16,000 | Task raised to 65,536; effective cap 50,890 under the 80% rule | `fadf7f8` |
 
 ## Serving alignment findings
 
@@ -65,10 +73,10 @@ preamble.
 
 ## Current state
 
-The mathematical milestone is blocked on proof design. The smallest next step
-is to let the model see its own repeated `rcases`-on-a-`∀` failure pattern in
-the retry: the constraint should state that the components of `SafeReport
-h b (some (c, v))` are a `c < b` proof, an `h.voted c v` proof, and a `∀ d w…`
-implication, and that `rcases` is only valid on the conjunction, not on any
-single component. Raising the pod window to 32k or larger is the separate
-infrastructure decision that would allow `reasoning_effort high`.
+The first milestone has a compiling candidate, `607218e14b9d`, preserved at
+`proof-runs/reachability-001e-607218e14b9d.lean`. It is structurally clean,
+statement fidelity is verified, and its axiom audit is `[propext, Quot.sound]`.
+It is awaiting explicit human semantic review and selection under ticket 1179;
+nothing has been integrated into production. The proof uses
+`Acceptor.trace_sound trace`, `hsound.free`, `hsound.bound`, and `h_gap` exactly
+as the fixed milestone specifies.

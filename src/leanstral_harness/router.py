@@ -153,6 +153,7 @@ class Decision:
 
 
 _INSTRUCTIONS = {
+    "repeated_diagnostic": "This exact compiler error occurred on the previous attempt too. Do not repeat the same proof line or argument order; change the approach and return one complete replacement Lean block.",
     "unknown_identifier": "Correct only the missing identifier, namespace, or import using the fixed project context; remove unnecessary imports and return one complete replacement Lean block.",
     "application_type_mismatch": "Correct only the application, argument, or projection involved in the exact type mismatch; return one complete replacement Lean block.",
     "syntax_error": "Repair only the reported syntax while preserving the intended theorem; return one complete replacement Lean block.",
@@ -209,7 +210,7 @@ def route_candidate(
         )
     errors = [item for item in compilation.diagnostics if item.severity == "error"]
     if any(repeated_counts.get(fingerprint_diagnostic(item), 0) >= 1 for item in errors):
-        return decision("repeated_diagnostic", "stop_for_design_review", "same diagnostic fingerprint observed twice")
+        return decision("repeated_diagnostic", "targeted_leanstral_retry", "diagnostic repeated; change the proof approach instead of repeating the same line")
     if not errors:
         return decision("compiler_failed_without_diagnostic", "targeted_leanstral_retry", "compiler failed without a structured error diagnostic")
     categories = {item.category for item in errors}

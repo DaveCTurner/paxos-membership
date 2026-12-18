@@ -43,7 +43,9 @@ audit must also be free of `sorryAx`.
 
 Retries are bounded by the task's retry and response budgets. A targeted retry
 contains the fixed source, the exact failing candidate and compiler output, and
-one narrow instruction. Repeating a diagnostic fingerprint stops local retries.
+one narrow instruction. Repeating a diagnostic fingerprint does not stop the
+loop early: the retry names the repeat and requires a changed approach, and
+only the task's retry/response budget or a terminal condition ends the run.
 When `fixed_source` is present, candidate theorem names, binders, premises, and
 conclusions are compared with its declaration rather than with a qualified name
 alone. Added premises and changed conclusions are semantic drift. Missing or

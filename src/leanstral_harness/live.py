@@ -104,8 +104,7 @@ def build_retry_messages(task: Task, parent: Attempt, instruction: str) -> list[
             + (f"Candidate.lean:\n```lean\n{candidate}\n```\n\n" if candidate.strip() else "")
             + session
             + (
-                "Instruction: Make the command above exit with status 0 by fixing Candidate.lean. "
-                "Return one complete replacement Lean block.\n"
+                f"Instruction: Make the command above exit with status 0. {instruction}\n"
                 if session else f"Instruction: {instruction}\n"
             )
         ),
