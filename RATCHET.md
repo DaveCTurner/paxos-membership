@@ -20,6 +20,8 @@ The first reachability milestone is proved and integrated. The candidate from ru
 
 Milestone 2 is specified but not proved. The full task `reachability-002.json` made six attempts without compiling (`fb83ee632717`), so it was split. The empty-history half is `reachability-002a.json` with a 12-request budget; its first full `1.0 / high` experiment is running. The remaining proof work is ticketed: 1191 global framing, 1192 promise transitions, 1193 proposal, 1194 acceptance, 1195 choice/epoch updates, 1196 reachable-history induction, and 1197 acceptor-trace composition. Epic 1170 cannot complete until those milestones are proved and integrated.
 
+Handoff decision: let only the currently running 1190 `1.0 / high` experiment finish. Start no further experiments or tickets afterward. The Python process PID is 65517; another agent can verify termination with `ps -p 65517` or `kill -0 65517`.
+
 Serving alignment against the published model card (`mistralai/Leanstral-1.5-119B-A6B`, 256k context, temperature 1.0, reasoning effort `none` or `high`): the harness sends temperature 1.0 and `reasoning_effort`, reads the separate `reasoning` channel, caps requests at 80% of the window, and waits up to 30 minutes per request. The tracked pod was recreated at the user's direction with `--max-model-len 65536` (`b660cf7`); run `607218e14b9d` used 21,448 completion tokens, of which 20,755 were reasoning, and compiled in 103.1 seconds.
 
 The tracked pod must be reused as-is; no duplicate pod may be created and the pod must not be stopped as part of this work. Endpoint and bearer material remain only in ignored `.runpod/` state and must never enter logs, tasks, commits, tickets, or reports.
