@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 
+DEFAULT_CONTEXT_WINDOW = 8192
+DEFAULT_CONTEXT_BUDGET = 0.8
+
+
 class TaskValidationError(ValueError):
     """A task document does not satisfy the harness schema."""
 
@@ -24,6 +28,8 @@ class Task:
     model: str | None = None
     max_tokens: int = 2048
     fixed_source: str | None = None
+    context_window: int = DEFAULT_CONTEXT_WINDOW
+    context_budget: float = DEFAULT_CONTEXT_BUDGET
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +43,8 @@ class Task:
             "model": self.model,
             "max_tokens": self.max_tokens,
             "fixed_source": self.fixed_source,
+            "context_window": self.context_window,
+            "context_budget": self.context_budget,
         }
 
 
@@ -92,6 +100,16 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
     fixed_source = value.get("fixed_source")
     if fixed_source is not None and (not isinstance(fixed_source, str) or not fixed_source.strip()):
         raise TaskValidationError("fixed_source must be a non-empty string when present")
+    context_window = value.get("context_window", DEFAULT_CONTEXT_WINDOW)
+    if isinstance(context_window, bool) or not isinstance(context_window, int) or context_window < 1:
+        raise TaskValidationError("context_window must be a positive integer")
+    context_budget = value.get("context_budget", DEFAULT_CONTEXT_BUDGET)
+    if (
+        isinstance(context_budget, bool)
+        or not isinstance(context_budget, (int, float))
+        or not 0 < context_budget <= 1
+    ):
+        raise TaskValidationError("context_budget must be a number in (0, 1]")
     return Task(
         task_id=_text(value["task_id"], "task_id"),
         intended_theorem=_text(value["intended_theorem"], "intended_theorem"),
@@ -103,6 +121,8 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
         model=model,
         max_tokens=max_tokens,
         fixed_source=fixed_source,
+        context_window=context_window,
+        context_budget=float(context_budget),
     )
 
 

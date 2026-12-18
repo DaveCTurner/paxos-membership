@@ -6,6 +6,7 @@ from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, replace
 import json
+import math
 from pathlib import Path
 import time
 from typing import Any, Callable
@@ -82,6 +83,33 @@ def build_retry_messages(task: Task, parent: Attempt, instruction: str) -> list[
     }]
 
 
+def _message_chars(messages: list[dict[str, Any]]) -> int:
+    return sum(len(str(message.get("content", ""))) for message in messages)
+
+
+def estimate_prompt_tokens(
+    messages: list[dict[str, Any]], observed: tuple[int, int] | None = None,
+) -> int:
+    """Conservative prompt size: 2.5 characters per token, tightened by the server's
+    own count for an earlier prompt in the same run when that was denser."""
+    chars = _message_chars(messages)
+    ratio = 2.5
+    if observed is not None:
+        observed_chars, observed_tokens = observed
+        if observed_chars > 0 and observed_tokens > 0:
+            ratio = min(ratio, observed_chars / observed_tokens)
+    return max(1, math.ceil(chars / ratio))
+
+
+def completion_cap(
+    task: Task, messages: list[dict[str, Any]], *,
+    max_tokens: int | None = None, observed: tuple[int, int] | None = None,
+) -> int:
+    """Largest completion allowance keeping prompt plus completion inside the budget."""
+    budget = math.floor(task.context_window * task.context_budget)
+    return min(max_tokens or task.max_tokens, budget - estimate_prompt_tokens(messages, observed))
+
+
 def _initial_messages(task: Task) -> list[dict[str, Any]]:
     return [{
         "role": "user",
@@ -104,6 +132,7 @@ def _stop_state(classification: str) -> str:
         "repeated_diagnostic": "proof_design_review_required",
         "semantic_drift": "semantic_drift_rejected",
         "endpoint_unavailable": "endpoint_unavailable",
+        "context_budget_exhausted": "context_budget_exhausted",
     }.get(classification, "stopped")
 
 
@@ -131,7 +160,6 @@ def run_live(
     output.mkdir(parents=True, exist_ok=True)
     run_id = uuid4().hex[:12]
     selected_model = model or task.model or DEFAULT_MODEL
-    token_limit = max_tokens or task.max_tokens
     readiness = wait_for_models(
         transport,
         max_probes=readiness_max_probes,
@@ -169,9 +197,26 @@ def run_live(
     repeated_counts: Counter[str] = Counter()
     messages = _initial_messages(task)
     state = "response_budget_exhausted"
+    observed: tuple[int, int] | None = None
     for retry_number in range(task.response_budget):
         attempt_id = f"{run_id}-{retry_number:03d}"
         parent_id = attempts[-1].attempt_id if attempts else None
+        prompt_chars = _message_chars(messages)
+        token_limit = completion_cap(task, messages, max_tokens=max_tokens, observed=observed)
+        if token_limit < 1:
+            decisions.append({
+                "classification": "context_budget_exhausted",
+                "action": "stop",
+                "confidence": 1.0,
+                "reason": "estimated prompt tokens leave no completion room inside the context budget",
+                "retry_budget_remaining": max(0, task.retry_budget - retry_number),
+                "evidence": ["task_budget"],
+                "context_window": task.context_window,
+                "context_budget": task.context_budget,
+                "estimated_prompt_tokens": estimate_prompt_tokens(messages, observed),
+            })
+            state = "context_budget_exhausted"
+            break
         try:
             response = transport.chat(messages, model=selected_model, max_tokens=token_limit)
         except TransportError:
@@ -196,6 +241,9 @@ def run_live(
             state = "endpoint_unavailable"
             break
 
+        reported = response.usage.get("prompt_tokens") if isinstance(response.usage, dict) else None
+        if isinstance(reported, int) and not isinstance(reported, bool) and reported > 0:
+            observed = (prompt_chars, reported)
         extraction = extract_response(response.content)
         selected = None
         selected_position = None
@@ -264,6 +312,7 @@ def run_live(
             model_latency_seconds=response.latency_seconds,
             candidate_index=selected_position if selected else None,
             statement_fidelity=fidelity.to_dict(),
+            request_max_tokens=token_limit,
         )
         save_attempt(attempt, output)
         attempts.append(attempt)

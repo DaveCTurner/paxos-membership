@@ -15,7 +15,10 @@ PYTHONPATH=src python3 -m leanstral_harness live --task .tmp/leanstral-smoke-tas
 
 The optional task fields `output_dir` (relative to the task file), `model`,
 `max_tokens`, and `fixed_source` configure live execution. `--output-dir`
-overrides `output_dir`. `fixed_source` is the complete fixed Lean source/context,
+overrides `output_dir`. Each request is capped so that the estimated prompt plus
+`max_tokens` stays within `context_budget` (default `0.8`) of `context_window`
+(default `8192`); a prompt that alone exceeds that budget stops the run as
+`context_budget_exhausted` without calling the model. `fixed_source` is the complete fixed Lean source/context,
 including required imports, definitions, and the theorem declaration through its
 conclusion. It is included explicitly in the initial request and every targeted
 retry, even when a truncated response produced no candidate. Existing tasks

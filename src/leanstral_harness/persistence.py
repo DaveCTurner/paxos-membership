@@ -77,6 +77,7 @@ class Attempt:
     model_latency_seconds: float | None = None
     candidate_index: int | None = None
     statement_fidelity: dict[str, Any] | None = None
+    request_max_tokens: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.attempt_id, str) or not _SAFE_ID.fullmatch(self.attempt_id):
@@ -131,6 +132,7 @@ class Attempt:
             "model_latency_seconds": self.model_latency_seconds,
             "candidate_index": self.candidate_index,
             "statement_fidelity": self.statement_fidelity,
+            "request_max_tokens": self.request_max_tokens,
         }
 
     @classmethod
@@ -174,6 +176,7 @@ class Attempt:
             model_latency_seconds=value.get("model_latency_seconds"),
             candidate_index=value.get("candidate_index"),
             statement_fidelity=value.get("statement_fidelity"),
+            request_max_tokens=value.get("request_max_tokens"),
         )
 
     def to_markdown(self) -> str:
