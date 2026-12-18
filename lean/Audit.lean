@@ -40,3 +40,6 @@ import PaxosMembership
 #print axioms AcceptorTrace.overlay_inv
 #print axioms AcceptorTrace.promise_alignment
 #print axioms AcceptorTrace.promise_step_update
+#print axioms AcceptorTrace.bound_promise_alignment
+#print axioms AcceptorTrace.accept_alignment
+#print axioms AcceptorTrace.guarded_reachable

@@ -633,6 +633,21 @@ suffix promise to instance 5 via `Pipeline.suffix_unbounded`.
 predicates (`project`, defeq to `Reachability.acceptorView`) and proves the
 exact `CoreInv.free`/`CoreInv.previous` report clauses from
 `Acceptor.trace_sound` (`AcceptorTrace.reports`, audit
-`[propext, Quot.sound]`). The remaining milestone-8 work is the
-multi-acceptor overlay: merging several traces' facts into one global
-history with quorum/proposal/choice alignment.
+`[propext, Quot.sound]`). The multi-acceptor overlay
+(`AcceptorTrace.overlay`, `overlay_reports`/`overlay_core`/`overlay_inv`,
+all axiom-free) unions every acceptor's projected facts into one global
+history and proves it satisfies the milestone-7 invariant, with the
+promise-era bound as an explicit premise.
+
+Local-event alignment (the transition-relation half) is proved for the
+free-promise event: `AcceptorTrace.toProtocol` fixes the static protocol,
+`projectAt` is the single-instance projection (the all-slots projection would
+make alignment false — a local event cannot be a global event at every
+instance at once), and `promise_alignment` proves that a vote-free acceptor's
+local `Trace.promise` step IS a `Reachability.GStep.freePromise` on the
+projected history, with the no-acceptance guard discharged from
+`trace_sound`'s `LastVote` and the era guard as the `b ≤ i` premise. The
+propositional bridge `promise_step_update` carries the local report shape
+`(p = b ∧ last = none)` to the global update. Remaining: bound-promise and
+acceptance event alignment (the latter needs a `2a`-provenance premise the
+local trace cannot supply) and the whole-trace induction into `Reachable`.

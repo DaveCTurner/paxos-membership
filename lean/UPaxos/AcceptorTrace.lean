@@ -336,4 +336,255 @@ theorem promise_alignment {s s' : Acceptor V} {b : Nat} {h : History V}
     exact noVotes c v hv
   · exact era
 
+-- ### Bound-promise alignment
+
+/-- A bound promise's projected history extension equals the global
+bound-promise update at the same instance. As with the free case the
+equality is propositional, not definitional: the local history records the
+report as `(p = b ∧ last = some (q, v))` with the value carried by `last`,
+while the global event adds the value-free fact `(p = b ∧ q = c)`. -/
+theorem bound_promise_step_update (T : Topology A) (i k : Nat) (a : A)
+    (h : History V) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x)
+    (hII : ∀ e q, T.QII e q → ∃ x, q x)
+    {b c : Nat} {v : V} {last : Option (Nat × V)}
+    (lastEq : last = some (c, v)) :
+    projectAt T i k a (promiseHistory h b last) v0 =
+      Reachability.update (toProtocol T i v0 hI hII)
+        (projectAt T i k a h v0) (.boundPromise k a b c) := by
+  subst lastEq
+  refine paxos_ext rfl rfl rfl ?_ ?_ rfl rfl rfl rfl
+  · funext j x p
+    show (j = k ∧ x = a ∧ ((p = b ∧ some (c, v) = none) ∨ h.free p)) =
+      (j = k ∧ x = a ∧ h.free p)
+    apply propext
+    constructor
+    · intro hh
+      rcases hh with ⟨h1, h2, h3⟩
+      rcases h3 with ⟨_, h4⟩ | h3
+      · simp at h4
+      · exact ⟨h1, h2, h3⟩
+    · intro hh
+      obtain ⟨h1, h2, h3⟩ := hh
+      exact ⟨h1, h2, Or.inr h3⟩
+  · funext j x p q
+    show (j = k ∧ x = a ∧ ∃ w, ((p = b ∧ some (c, v) = some (q, w)) ∨ h.bound p q w)) =
+      ((j = k ∧ x = a ∧ ∃ w, h.bound p q w) ∨ (j = k ∧ x = a ∧ p = b ∧ q = c))
+    apply propext
+    constructor
+    · intro hh
+      obtain ⟨h1, h2, w, hw⟩ := hh
+      rcases hw with ⟨h3, h4⟩ | h5
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h4
+        exact Or.inr ⟨h1, h2, h3, h4.1.symm⟩
+      · exact Or.inl ⟨h1, h2, w, h5⟩
+    · intro hh
+      rcases hh with ⟨h1, h2, w, h5⟩ | ⟨h1, h2, h3, h4⟩
+      · exact ⟨h1, h2, w, Or.inr h5⟩
+      · exact ⟨h1, h2, v, Or.inl ⟨h3, by rw [h4]⟩⟩
+
+/-- Local-event alignment for a bound acceptor promise: the projected
+histories before and after a promise reporting the last vote `(c, v)` are
+related by the guarded global bound-promise event at the same instance.
+Every guard is discharged from the local trace: the reported vote exists and
+is greatest (`LastVote`), it lies below the promised ballot (`Sound.floor`
+plus the promise precondition `s.maxBal < b`), every other bound report at
+`b` is at or below `c` (`Sound.bound` and `LastVote`), the value guard is the
+constant default (`rfl`), and the era guard is the premise `b ≤ i`. -/
+theorem bound_promise_alignment {s s' : Acceptor V} {b c : Nat} {v : V} {h : History V}
+    (T : Topology A) (i k : Nat) (a : A) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x) (hII : ∀ e q, T.QII e q → ∃ x, q x)
+    (trace : Acceptor.Trace s h) (_step : promise s b = some s')
+    (_nextTrace : Acceptor.Trace s' (promiseHistory h b s.last))
+    (lastEq : s.last = some (c, v)) (era : b ≤ i) :
+    Reachability.GStep (toProtocol T i v0 hI hII)
+      (projectAt T i k a h v0)
+      (projectAt T i k a (promiseHistory h b s.last) v0) := by
+  have hsound := Acceptor.trace_sound trace
+  have hlast : Acceptor.LastVote h (some (c, v)) := by
+    rw [← lastEq]; exact hsound.last
+  simp only [promise] at _step
+  split at _step
+  · rename_i higher
+    rw [bound_promise_step_update T i k a h v0 hI hII lastEq]
+    have hvote : (projectAt T i k a h v0).accepted k a c := ⟨rfl, rfl, v, hlast.1⟩
+    refine Reachability.GStep.boundPromise hvote ?_ ?_ rfl ?_ ?_
+    · intro d hacc
+      obtain ⟨_, _, w, hw⟩ := hacc
+      exact Nat.eq_or_lt_of_le (hlast.2 d w hw)
+    · exact Nat.lt_of_le_of_lt (hsound.floor c v hlast.1) higher
+    · intro x d hpromised
+      obtain ⟨_, _, w, hbound⟩ := hpromised
+      obtain ⟨_, hvoted, _⟩ := hsound.bound b d w hbound
+      exact Nat.eq_or_lt_of_le (hlast.2 d w hvoted)
+    · exact era
+  · contradiction
+
+-- ### Acceptance alignment
+
+/-- The history extension of one accept step: ballot `b` gains the vote
+`(b, v)` and old messages survive. -/
+def acceptHistory (h : History V) (b : Nat) (v : V) : History V where
+  free := h.free
+  bound := h.bound
+  voted := fun p w => (p = b ∧ w = v) ∨ h.voted p w
+
+/-- The `Acceptor.Trace.accept` constructor's history is `acceptHistory`. -/
+theorem accept_history_def (h : History V) (b : Nat) (v : V) :
+    { h with voted := fun p w => (p = b ∧ w = v) ∨ h.voted p w } =
+    acceptHistory h b v := rfl
+
+/-- A vote's projected history extension equals the global acceptance update
+at the same instance; the projected witness value is forgotten, exactly as
+the global event records the ballot only. -/
+theorem accept_step_update (T : Topology A) (i k : Nat) (a : A)
+    (h : History V) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x)
+    (hII : ∀ e q, T.QII e q → ∃ x, q x)
+    {b : Nat} {v : V} :
+    projectAt T i k a (acceptHistory h b v) v0 =
+      Reachability.update (toProtocol T i v0 hI hII)
+        (projectAt T i k a h v0) (.acceptance k a b) := by
+  refine paxos_ext rfl rfl rfl rfl rfl rfl ?_ rfl rfl
+  funext j x c
+  show (j = k ∧ x = a ∧ ∃ w, ((c = b ∧ w = v) ∨ h.voted c w)) =
+    ((j = k ∧ x = a ∧ ∃ w, h.voted c w) ∨ (j = k ∧ x = a ∧ c = b))
+  apply propext
+  constructor
+  · intro hh
+    obtain ⟨h1, h2, w, hw⟩ := hh
+    rcases hw with ⟨h3, _⟩ | h5
+    · exact Or.inr ⟨h1, h2, h3⟩
+    · exact Or.inl ⟨h1, h2, w, h5⟩
+  · intro hh
+    rcases hh with ⟨h1, h2, w, h5⟩ | ⟨h1, h2, h3⟩
+    · exact ⟨h1, h2, w, Or.inr h5⟩
+    · exact ⟨h1, h2, v, Or.inl ⟨h3, rfl⟩⟩
+
+/- Local-event alignment for an acceptor vote: the projected histories
+before and after a local accept step are related by the guarded global
+acceptance event at the same instance. The `freeLe`/`boundLe` guards come
+from `Sound.freeFloor`/`Sound.boundFloor` and the accept precondition
+`s.maxBal ≤ b`. The `proposed` guard is NOT derivable from the trace — a
+local vote has no local phase-2a proposal — so it appears as the explicit
+premise `hproposed`, exactly the proposal-provenance premise of
+`project_core`. For the bare single-acceptor projection this premise is
+unsatisfiable (`projectAt` asserts no proposals), so no local accept step
+composes into a guarded global step on the projection alone; in a composed
+global history the premise is the 2a provenance supplied by the leader's
+proposal event. -/
+theorem accept_alignment {s s' : Acceptor V} {b : Nat} {v : V} {h : History V}
+    (T : Topology A) (i k : Nat) (a : A) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x) (hII : ∀ e q, T.QII e q → ∃ x, q x)
+    (trace : Acceptor.Trace s h) (_step : accept s b v = some s')
+    (_nextTrace : Acceptor.Trace s' (acceptHistory h b v))
+    (hproposed : (projectAt T i k a h v0).proposed k b) :
+    Reachability.GStep (toProtocol T i v0 hI hII)
+      (projectAt T i k a h v0)
+      (projectAt T i k a (acceptHistory h b v) v0) := by
+  have hsound := Acceptor.trace_sound trace
+  simp only [accept] at _step
+  split at _step
+  · rename_i allowed
+    rw [accept_step_update T i k a h v0 hI hII]
+    refine Reachability.GStep.acceptance hproposed ?_ ?_
+    · intro c hpromised
+      obtain ⟨_, _, hfree⟩ := hpromised
+      exact Nat.eq_or_lt_of_le (Nat.le_trans (hsound.freeFloor c hfree) allowed)
+    · intro c d hpromised
+      obtain ⟨_, _, w, hbound⟩ := hpromised
+      exact Nat.eq_or_lt_of_le (Nat.le_trans (hsound.boundFloor c d w hbound) allowed)
+  · contradiction
+
+/- Choice alignment: an acceptor trace has no `chosen` messages — phase-II
+quorums are leader-side facts — so the choice event is not a local step and
+no local alignment theorem for `Reachability.GStep.choice` is stated. The
+quorum certificate and the epoch side condition of the choice event must be
+supplied by the global side when composing acceptor traces into a
+distributed history. -/
+
+-- ### Whole-trace composition
+
+/-- The composable acceptor traces: vote-free executions whose every promise
+ballot is bounded by the fixed instance epoch. Accept steps are excluded
+because a local vote has no local 2a proposal (see `accept_alignment`), and
+bound promises cannot occur because `last` becomes non-`none` only by an
+accept (`guarded_last`). -/
+inductive GuardedTrace (i : Nat) : Acceptor V → History V → Prop where
+  | init : GuardedTrace i (initial V)
+      ⟨fun _ => False, fun _ _ _ => False, fun _ _ => False⟩
+  | freePromise {s : Acceptor V} {h : History V} {b : Nat} {s' : Acceptor V}
+      (prev : GuardedTrace i s h) (step : promise s b = some s')
+      (noLast : s.last = none) (era : b ≤ i) :
+      GuardedTrace i s' (promiseHistory h b s.last)
+
+/-- Every composable trace is vote-free at every step: `last` stays `none`,
+so bound promises never arise. -/
+theorem guarded_last {i : Nat} {s : Acceptor V} {h : History V}
+    (gt : GuardedTrace i s h) : s.last = none := by
+  induction gt with
+  | init => rfl
+  | @freePromise s0 h0 b s' _prev step noLast _era _ih =>
+    simp only [promise] at step
+    split at step
+    · obtain ⟨rfl⟩ := Option.some.inj step
+      exact noLast
+    · contradiction
+
+/-- Every composable trace is an acceptor trace. -/
+theorem toTrace {i : Nat} {s : Acceptor V} {h : History V}
+    (gt : GuardedTrace i s h) : Acceptor.Trace s h := by
+  induction gt with
+  | init => exact Acceptor.Trace.init
+  | @freePromise s0 h0 b s' prev step _noLast _era ih =>
+    exact Acceptor.Trace.promise ih step
+
+/-- The projected empty history is the global empty history. -/
+theorem projectAt_empty (T : Topology A) (i k : Nat) (a : A) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x) (hII : ∀ e q, T.QII e q → ∃ x, q x) :
+    projectAt T i k a ⟨fun _ => False, fun _ _ _ => False, fun _ _ => False⟩ v0 =
+      Reachability.emptyHistory (toProtocol T i v0 hI hII) := by
+  refine paxos_ext rfl rfl rfl ?_ ?_ rfl ?_ rfl rfl
+  · funext j x c
+    apply propext
+    constructor
+    · intro hh
+      obtain ⟨_, _, h3⟩ := hh
+      exact h3
+    · intro hh
+      exact False.elim hh
+  · funext j x d e
+    apply propext
+    constructor
+    · intro hh
+      obtain ⟨_, _, w, h3⟩ := hh
+      exact h3
+    · intro hh
+      exact False.elim hh
+  · funext j x c
+    apply propext
+    constructor
+    · intro hh
+      obtain ⟨_, _, w, h3⟩ := hh
+      exact h3
+    · intro hh
+      exact False.elim hh
+
+/-- Whole-trace composition: the single-instance projection of a composable
+trace is reachable from the global empty history by guarded global
+free-promise steps. Each local promise becomes exactly one global event, so
+the local induction mirrors the global reachability induction. -/
+theorem guarded_reachable {i : Nat} {s : Acceptor V} {h : History V}
+    (gt : GuardedTrace i s h) (T : Topology A) (k : Nat) (a : A) (v0 : V)
+    (hI : ∀ e q, T.QI e q → ∃ x, q x) (hII : ∀ e q, T.QII e q → ∃ x, q x) :
+    Reachability.Reachable (toProtocol T i v0 hI hII) (projectAt T i k a h v0) := by
+  induction gt with
+  | init =>
+    rw [projectAt_empty T i k a v0 hI hII]
+    exact Reachability.Reachable.empty
+  | @freePromise s0 h0 b s' prev step noLast era ih =>
+    refine Reachability.Reachable.step ih ?_
+    exact promise_alignment T i k a v0 hI hII (toTrace prev) step
+      (Acceptor.Trace.promise (toTrace prev) step) noLast era
+
 end AcceptorTrace
