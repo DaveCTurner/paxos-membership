@@ -1,0 +1,57 @@
+{
+  "task_id": "reachability-002",
+  "intended_theorem": "Reachability.emptyHistory_inv",
+  "initial_prompt": "Prove exactly `Reachability.emptyHistory_inv` and the additional required theorem `Reachability.step_frames` below. Return one complete Lean source file in a single fenced `lean` block. Do not change the imports, definitions, constructors, theorem names, binders, premises, or conclusions. Do not modify existing repository files. Do not use `sorry`, `admit`, `native_decide`, new axioms, or additional assumptions. Helper lemmas are allowed only if both fixed statements remain unchanged.\n\nThis is a proof-planning milestone for the raw global event frame and empty history, not full reachability. `Step` is deliberately unguarded. Do not add quorum, no-acceptance, freshness, acceptance-guard, choice-epoch, suffix-promise, liveness, or agreement claims. Multi-promise is a typed no-op on the current `Paxos` fields; do not present it as a suffix-promise proof. `StaticProtocol` carries all static laws explicitly, and `default` only totalizes `Paxos.value`.\n\nConstruct `Paxos.CoreInv` and `Paxos.Inv` directly for `emptyHistory_inv`. The false message predicates discharge the report, proposal, acceptance, and choice clauses. For `step_frames`, retain the event witness and prove static framing plus exactly the untouched message-field equalities selected by `MessageFrame`. Axiom audits of both theorems must contain no `sorryAx`.",
+  "retry_budget": 5,
+  "response_budget": 6,
+  "max_tokens": 32768,
+  "context_window": 65536,
+  "context_budget": 0.8,
+  "project_root": "../lean",
+  "fixed_source": "import UPaxos.Paxos\n\nnamespace Reachability\n\nvariable {A B V : Type}\n\n/-- The strict ballot-order laws required by `Paxos.CoreInv.order`. -/\nstructure BallotOrder (B : Type) where\n  lt : B → B → Prop\n  wf : WellFounded lt\n  trans : ∀ a b c, lt a b → lt b c → lt a c\n  irrefl : ∀ a, ¬ lt a a\n  total : ∀ a b, lt a b ∨ a = b ∨ lt b a\n\n/-- Static protocol parameters. The order and quorum clauses are parameters,\nnot consequences of an empty message history. -/\nstructure StaticProtocol (A B V : Type) where\n  order : BallotOrder B\n  topology : Topology A\n  epochs : Topology.Epochs B\n  ballotEraMono : ∀ b c, order.lt c b → epochs.ballot c ≤ epochs.ballot b\n  nonemptyI : ∀ e q, topology.QI e q → ∃ a, q a\n  nonemptyII : ∀ e q, topology.QII e q → ∃ a, q a\n  default : V\n\n/-- The empty global history, with a total default-valued proposal function. -/\ndef emptyHistory (S : StaticProtocol A B V) : Paxos A B V where\n  lt := S.order.lt\n  topology := S.topology\n  epochs := S.epochs\n  promisedFree := fun _ _ _ => False\n  promisedPrev := fun _ _ _ _ => False\n  proposed := fun _ _ => False\n  accepted := fun _ _ _ => False\n  chosen := fun _ _ => False\n  value := fun _ _ => S.default\n\n/-- Global event payloads. Guards and preservation are later obligations. -/\ninductive Event (A B V : Type) where\n  | multiPromise (i : Nat) (a : A) (b : B)\n  | freePromise (i : Nat) (a : A) (b : B)\n  | boundPromise (i : Nat) (a : A) (b c : B)\n  | proposal (i : Nat) (b : B) (v : V)\n  | acceptance (i : Nat) (a : A) (b : B)\n  | choice (i : Nat) (b : B)\n\n/-- The raw global history update for one event payload. -/\nnoncomputable def update (S : StaticProtocol A B V) (P : Paxos A B V)\n    (e : Event A B V) : Paxos A B V where\n  lt := S.order.lt\n  topology := S.topology\n  epochs := S.epochs\n  promisedFree := match e with\n    | .freePromise i a b => fun j x c =>\n        P.promisedFree j x c ∨ (j = i ∧ x = a ∧ c = b)\n    | _ => P.promisedFree\n  promisedPrev := match e with\n    | .boundPromise i a b c => fun j x d k =>\n        P.promisedPrev j x d k ∨ (j = i ∧ x = a ∧ d = b ∧ k = c)\n    | _ => P.promisedPrev\n  proposed := match e with\n    | .proposal i b _ => fun j c => P.proposed j c ∨ (j = i ∧ c = b)\n    | _ => P.proposed\n  accepted := match e with\n    | .acceptance i a b => fun j x c =>\n        P.accepted j x c ∨ (j = i ∧ x = a ∧ c = b)\n    | _ => P.accepted\n  chosen := match e with\n    | .choice i b => fun j c => P.chosen j c ∨ (j = i ∧ c = b)\n    | _ => P.chosen\n  value := match e with\n    | .proposal i b v => fun j c =>\n        @ite V (j = i ∧ c = b) (Classical.propDecidable _) v (P.value j c)\n    | _ => P.value\n\n/-- The raw one-step global relation; no protocol guard is asserted here. -/\ndef Step (S : StaticProtocol A B V) (P Q : Paxos A B V) : Prop :=\n  ∃ e, Q = update S P e\n\n/-- The static order, topology, and epoch functions are framed. -/\ndef StaticFrame (P Q : Paxos A B V) : Prop :=\n  P.lt = Q.lt ∧ P.topology = Q.topology ∧ P.epochs = Q.epochs\n\n/-- Exactly the message fields not written by the event are framed. -/\ndef MessageFrame (e : Event A B V) (P Q : Paxos A B V) : Prop :=\n  match e with\n  | .multiPromise _ _ _ =>\n      Q.promisedFree = P.promisedFree ∧ Q.promisedPrev = P.promisedPrev ∧\n      Q.proposed = P.proposed ∧ Q.accepted = P.accepted ∧\n      Q.chosen = P.chosen ∧ Q.value = P.value\n  | .freePromise _ _ _ =>\n      Q.promisedPrev = P.promisedPrev ∧ Q.proposed = P.proposed ∧\n      Q.accepted = P.accepted ∧ Q.chosen = P.chosen ∧ Q.value = P.value\n  | .boundPromise _ _ _ _ =>\n      Q.promisedFree = P.promisedFree ∧ Q.proposed = P.proposed ∧\n      Q.accepted = P.accepted ∧ Q.chosen = P.chosen ∧ Q.value = P.value\n  | .proposal _ _ _ =>\n      Q.promisedFree = P.promisedFree ∧ Q.promisedPrev = P.promisedPrev ∧\n      Q.accepted = P.accepted ∧ Q.chosen = P.chosen\n  | .acceptance _ _ _ =>\n      Q.promisedFree = P.promisedFree ∧ Q.promisedPrev = P.promisedPrev ∧\n      Q.proposed = P.proposed ∧ Q.chosen = P.chosen ∧ Q.value = P.value\n  | .choice _ _ =>\n      Q.promisedFree = P.promisedFree ∧ Q.promisedPrev = P.promisedPrev ∧\n      Q.proposed = P.proposed ∧ Q.accepted = P.accepted ∧ Q.value = P.value\n\n/-- Every raw step preserves the static frame and all untouched message fields. -/\ntheorem step_frames {S : StaticProtocol A B V} {P Q : Paxos A B V}\n    (h : Step S P Q) : ∃ e, Q = update S P e ∧ StaticFrame P Q ∧ MessageFrame e P Q\n\n/-- The empty global history satisfies the existing Paxos invariant. -/\ntheorem emptyHistory_inv (S : StaticProtocol A B V) :\n    (emptyHistory (A := A) (B := B) (V := V) S).Inv",
+  "source_references": {
+    "lean_types": [
+      "lean/UPaxos/Paxos.lean:4-13",
+      "lean/UPaxos/Synod.lean:36-40",
+      "lean/UPaxos/Topology.lean:4-18"
+    ],
+    "turner": [
+      "isabelle/PropNo.thy:5-16",
+      "isabelle/Topology.thy:5-26,40-48",
+      "isabelle/Paxos.thy:5-10,64-90",
+      "isabelle/Invariants.thy:33-76",
+      "isabelle/Invariants.thy:883-958"
+    ],
+    "baseline_commit": "7a7976720c9cfb35ecd6160bd5bdb6af40be8c5c"
+  },
+  "semantic_checklist": [
+    "All fixed imports, definitions, constructors, binders, and theorem statements are unchanged; both required theorems are present.",
+    "Step is described as raw and unguarded; no protocol preservation, suffix, liveness, or agreement claim is inferred from it.",
+    "All static laws are explicit StaticProtocol fields; the empty history does not manufacture topology, order, era monotonicity, or nonempty quorums.",
+    "default only totalizes Paxos.value and establishes no proposal, vote value, choice, or agreement claim.",
+    "emptyHistory_inv constructs the existing Paxos.Inv; false message predicates discharge report, proposal, acceptance, and choice clauses.",
+    "Multi-promise is a no-op on current Paxos fields and is not presented as a suffix-promise representation.",
+    "Each other event adds only its stated triple or quadruple, preserves old facts by disjunction, and changes proposal value only at (i,b).",
+    "step_frames retains the event witness and frames all three static fields and exactly the message fields not written by that event.",
+    "No sorry, admit, native_decide, new axiom, or added premise appears; both theorem axiom audits contain no sorryAx.",
+    "Reachability.acceptorView_reports and all milestone-1 statements remain unchanged."
+  ],
+  "integration_criteria": [
+    "A human reviews both theorem statements and every semantic-checklist item; automated fidelity of the intended theorem alone is insufficient.",
+    "The selected source is placed in a new module such as lean/UPaxos/GlobalFrame.lean and imported by lean/PaxosMembership.lean; lean/UPaxos/Reachability.lean is not rewritten or weakened.",
+    "lake build, lake env lean Audit.lean, and Acceptor.delayed_ballot_regression pass.",
+    "Both Reachability.step_frames and Reachability.emptyHistory_inv are added to lean/Audit.lean and neither audit contains sorryAx.",
+    "REACHABILITY.md changes milestone status only after integration and keeps promise guards, transition preservation, epoch updates, reachable-history induction, and acceptor-trace composition open."
+  ],
+  "scope_exclusions": [
+    "Protocol transition guards and invariant preservation",
+    "Multi-promise suffix representation",
+    "Quorum collection and greatest forced-value selection",
+    "Epoch and configuration sequence extension",
+    "Reachable-history induction",
+    "Acceptor-trace composition",
+    "Liveness",
+    "Weighted majorities",
+    "Learning or other protocol extensions"
+  ]
+}
