@@ -27,6 +27,8 @@ each run. Tickets under epic 1170 name each run.
 | `ff48415a57d3` | reachability-002a | 12 | Stop: full `1.0 / high` experiment exhausted budget without compiling | `.tmp/reachability-002a-1.0-high-exp1/` | 1190 |
 | manual | reachability-002a | — | **Compiled and integrated**; empty-history invariant, axiom-free | `proof-runs/reachability-002a-manual.lean` | 1190 |
 | manual | reachability-002b | — | **Compiled and integrated**; global framing after static-alignment correction, `[propext, Classical.choice, Quot.sound]` | `proof-runs/reachability-002b-manual.lean` | 1191 |
+| `36e77c455f45` | reachability-003 | 12 | Stop: full `1.0 / none` experiment exhausted budget without compiling; Pipeline epoch/value/maximum guards underspecified | `.tmp/reachability-003-1.0-none-exp1/` | 1192 |
+| manual | reachability-003b | — | **Compiled and integrated**; guarded bound-promise preservation, `[propext, Classical.choice, Quot.sound]`; concrete non-vacuity witness preserved | `proof-runs/reachability-003b-manual.lean`, `proof-runs/reachability-003b-witness.lean` | 1192 |
 
 Run `607218e14b9d` produced the first compiling candidate: one request,
 21,448 completion tokens of which 20,755 were reasoning, 103.1 seconds, with

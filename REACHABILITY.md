@@ -483,3 +483,45 @@ No new invariant, no altered `CoreInv`, and no added premise is permitted.
 5. This document changes the milestone status only after integration and records
    that promise guards, proposal/acceptance/choice preservation, epoch updates,
    reachable-history induction, and acceptor-trace composition remain open.
+
+## Selected third milestone: guarded promise transitions
+
+**Status: partially proved and integrated.**
+`Reachability.freePromise_inv` and `Reachability.boundPromise_inv` are proved in
+`lean/UPaxos/PromiseTransitions.lean`, imported by `lean/PaxosMembership.lean`,
+and audited in `lean/Audit.lean`. Both audits are
+`[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
+
+The free-promise statement follows Turner's guarded addition exactly: the
+acceptor has no acceptance in the slot, and the promise's ballot era is bounded
+by the slot.
+
+The bound-promise statement follows Turner's guarded addition and makes two
+additional global conditions explicit:
+
+- `valueEq : P.value i b = P.value i c`, tying the reported accepted ballot to
+  the proposal ballot's value;
+- `promiseMax`, requiring every earlier bound report for the same ballot `b` to
+  be at or below `c`.
+
+These guards are necessary for the **global** invariant. Turner's local
+`greatest` condition bounds only the reporting acceptor's acceptances; it
+cannot bound another acceptor's earlier bound report for the same ballot, and
+`CoreInv.proposal` requires a maximum across the collected quorum reports.
+The guard records the protocol order in which a bound report may be added to a
+history that already contains a proposal for that ballot.
+
+A concrete non-vacuity witness is preserved at
+`proof-runs/reachability-003b-witness.lean`. It builds a one-acceptor
+`Unit/Nat/Unit` protocol, applies the guarded bound-promise transition, proves
+the updated history satisfies `Inv`, and proves the new `promisedPrev` report is
+present. Its audit has no `sorryAx`.
+
+The multi-promise half of milestone 3 remains open. The first full
+`1.0/none` experiment for `proof-tasks/reachability-003.json` exhausted all 12
+responses without compiling (`36e77c455f45`). The committed work package also
+underspecifies the epoch guard for `Pipeline.Inv`: it supplies a bound at
+`slot i` while the invariant requires a bound at `slot (min i known)`, and it
+does not state the value/maximum guards identified above. That task must be
+corrected before any further multi-promise experiment; no Pipeline candidate
+from that experiment was integrated.
