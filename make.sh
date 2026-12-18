@@ -1,7 +1,7 @@
-#!/bin/bash
+#!/usr/bin/env sh
 
-ID=`git show-ref --head | grep HEAD | head -c8`
-DATE=`date +'%_d %B %Y'`
+ID=$(git show-ref --head | grep HEAD | cut -c1-8)
+DATE=$(date +'%e %B %Y')
 
 cat > inc.tex <<EOF
 \\def\\gitid{$ID}

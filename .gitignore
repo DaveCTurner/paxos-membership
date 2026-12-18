@@ -17,3 +17,15 @@ inc.tex
 .stack-work
 *.fig.bak
 test.fig
+
+# Lean and Lake proof build products
+lean/.lake/
+.tmp/
+
+# Secrets — never commit
+.env
+
+# Python script environments and bytecode
+.venv/
+__pycache__/
+*.py[cod]
