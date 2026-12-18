@@ -42,7 +42,7 @@ class CompilationResult:
 
 
 def _default_runner(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, check=False, **kwargs)
+    return subprocess.run(command, **kwargs)
 
 
 def compile_candidate(

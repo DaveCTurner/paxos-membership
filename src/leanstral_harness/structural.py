@@ -36,7 +36,7 @@ class StructuralResult:
         return {"accepted": self.accepted, "findings": [finding.to_dict() for finding in self.findings]}
 
 
-def _code_only(source: str) -> str:
+def mask_non_code(source: str) -> str:
     """Mask comments and string literals while retaining offsets and newlines."""
     output = list(source)
     index = 0
@@ -104,7 +104,7 @@ def check_structure(source: str) -> StructuralResult:
     """
     if not isinstance(source, str):
         raise TypeError("source must be a string")
-    masked = _code_only(source)
+    masked = mask_non_code(source)
     findings = [
         StructuralFinding(match.group(0), *_line_details(source, match.start()))
         for match in _FORBIDDEN.finditer(masked)

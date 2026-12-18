@@ -39,7 +39,7 @@ class Diagnostic:
 def classify_diagnostic(message: str) -> str:
     """Assign a deterministic category without dropping identifier evidence."""
     lowered = message.lower()
-    if re.search(r"unknown (?:identifier|constant)|unresolved reference|unknown (?:module|namespace)", lowered):
+    if re.search(r"unknown (?:identifier|constant)|unresolved reference|unknown (?:module|namespace)|object file .* of module .* does not exist", lowered):
         return "unknown_identifier"
     if re.search(r"application type mismatch|type mismatch", lowered):
         return "application_type_mismatch"
@@ -89,5 +89,6 @@ def fingerprint_diagnostic(diagnostic: Diagnostic) -> str:
     """Hash category and identifiers, ignoring paths, positions, and spacing."""
     filename = re.split(r"[/\\]", diagnostic.file)[-1]
     message = re.sub(r"\s+", " ", diagnostic.message).strip()
+    message = re.sub(r"(['\"])(?:[^'\"]*[/\\])([^/\\'\"]+)\1", r"\1\2\1", message)
     payload = f"{diagnostic.severity}|{diagnostic.category}|{filename}|{message}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()

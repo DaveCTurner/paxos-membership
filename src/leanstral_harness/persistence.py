@@ -73,6 +73,10 @@ class Attempt:
     semantic_review: dict[str, Any]
     final_disposition: str
     structural_checks: StructuralResult | None = None
+    finish_reason: str | None = None
+    model_latency_seconds: float | None = None
+    candidate_index: int | None = None
+    statement_fidelity: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.attempt_id, str) or not _SAFE_ID.fullmatch(self.attempt_id):
@@ -123,6 +127,10 @@ class Attempt:
             "semantic_review": self.semantic_review,
             "final_disposition": self.final_disposition,
             "structural_checks": self.structural_checks.to_dict() if self.structural_checks else None,
+            "finish_reason": self.finish_reason,
+            "model_latency_seconds": self.model_latency_seconds,
+            "candidate_index": self.candidate_index,
+            "statement_fidelity": self.statement_fidelity,
         }
 
     @classmethod
@@ -162,6 +170,10 @@ class Attempt:
             semantic_review=value.get("semantic_review", {"status": "not_performed"}),
             final_disposition=value["final_disposition"],
             structural_checks=structural,
+            finish_reason=value.get("finish_reason"),
+            model_latency_seconds=value.get("model_latency_seconds"),
+            candidate_index=value.get("candidate_index"),
+            statement_fidelity=value.get("statement_fidelity"),
         )
 
     def to_markdown(self) -> str:
@@ -191,6 +203,7 @@ class Attempt:
             f"## Extraction issues\n\n{_render_markdown(self.extraction_issues)}\n\n"
             f"## Model usage\n\n{_render_markdown(self.usage)}\n\n"
             f"## Candidate\n\n{self.candidate_file_path or 'No candidate selected.'}\n\n"
+            f"## Model call\n\n{_render_markdown({'finish_reason': self.finish_reason, 'latency_seconds': self.model_latency_seconds})}\n\n"
             f"## Structural checks\n\n{_render_markdown(self.structural_checks.to_dict() if self.structural_checks else None)}\n\n"
             f"## Compiler result\n\n{compiler_section}\n\n"
             f"## Router decision\n\n{_render_markdown(self.router)}\n\n"

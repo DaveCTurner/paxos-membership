@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from leanstral_harness.cli import main
 from leanstral_harness.compiler import compile_candidate
@@ -193,6 +194,7 @@ class DiagnosticTests(unittest.TestCase):
     def test_classification(self) -> None:
         cases = {
             "unknown constant `Nat.foo`": "unknown_identifier",
+            "object file '/project/Mathlib.olean' of module Mathlib does not exist": "unknown_identifier",
             "application type mismatch": "application_type_mismatch",
             "parse error: expected 'by'": "syntax_error",
             "tactic made no progress": "tactic_no_progress",
@@ -205,6 +207,11 @@ class DiagnosticTests(unittest.TestCase):
     def test_fingerprint_normalizes_positions_path_and_spacing(self) -> None:
         first = Diagnostic("error", "/one/X.lean", 2, 3, "unknown   identifier 'foo'", "", "unknown_identifier")
         moved = Diagnostic("error", "/another/X.lean", 99, 10, "unknown identifier 'foo'", "", "unknown_identifier")
+        self.assertEqual(fingerprint_diagnostic(first), fingerprint_diagnostic(moved))
+
+    def test_fingerprint_normalizes_embedded_paths(self) -> None:
+        first = Diagnostic("error", "X.lean", 1, 0, "object file '/one/Mathlib.olean' of module Mathlib does not exist", "", "unknown_identifier")
+        moved = Diagnostic("error", "X.lean", 9, 4, "object file '/two/Mathlib.olean' of module Mathlib does not exist", "", "unknown_identifier")
         self.assertEqual(fingerprint_diagnostic(first), fingerprint_diagnostic(moved))
 
     def test_fingerprint_retains_category_and_identifiers(self) -> None:
@@ -238,6 +245,14 @@ class CompilerTests(ScratchTest):
         self.assertEqual(result.diagnostics[0].excerpt, "exact source")
         self.assertFalse(result.success)
         self.assertFalse(Path(result.candidate_path).exists())
+
+    def test_default_runner_forwards_check_once(self) -> None:
+        completed = subprocess.CompletedProcess(["lake", "env", "lean", "Candidate.lean"], 0, "", "")
+        with patch("leanstral_harness.compiler.subprocess.run", return_value=completed) as run:
+            result = compile_candidate("theorem x : True := by trivial", self.root, clock=lambda: 1.0)
+        self.assertTrue(result.success)
+        self.assertEqual(run.call_count, 1)
+        self.assertIs(run.call_args.kwargs["check"], False)
 
     def test_success_has_no_diagnostics(self) -> None:
         result = compile_candidate(

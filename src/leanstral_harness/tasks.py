@@ -20,6 +20,9 @@ class Task:
     retry_budget: int
     response_budget: int
     project_root: Path
+    output_dir: Path | None = None
+    model: str | None = None
+    max_tokens: int = 2048
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -29,6 +32,9 @@ class Task:
             "retry_budget": self.retry_budget,
             "response_budget": self.response_budget,
             "project_root": str(self.project_root),
+            "output_dir": str(self.output_dir) if self.output_dir else None,
+            "model": self.model,
+            "max_tokens": self.max_tokens,
         }
 
 
@@ -66,6 +72,21 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
     root = root.resolve()
     if not root.is_dir():
         raise TaskValidationError(f"project_root is not a directory: {root}")
+    output = value.get("output_dir")
+    output_dir = None
+    if output is not None:
+        if not isinstance(output, str) or not output.strip():
+            raise TaskValidationError("output_dir must be a non-empty string when present")
+        output_dir = Path(output).expanduser()
+        if not output_dir.is_absolute():
+            output_dir = (base_dir or Path.cwd()) / output_dir
+        output_dir = output_dir.resolve()
+    model = value.get("model")
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        raise TaskValidationError("model must be a non-empty string when present")
+    max_tokens = value.get("max_tokens", 2048)
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+        raise TaskValidationError("max_tokens must be a positive integer")
     return Task(
         task_id=_text(value["task_id"], "task_id"),
         intended_theorem=_text(value["intended_theorem"], "intended_theorem"),
@@ -73,6 +94,9 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
         retry_budget=_budget(value["retry_budget"], "retry_budget"),
         response_budget=_budget(value["response_budget"], "response_budget"),
         project_root=root,
+        output_dir=output_dir,
+        model=model,
+        max_tokens=max_tokens,
     )
 
 
