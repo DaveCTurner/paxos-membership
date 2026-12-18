@@ -12,11 +12,13 @@ Process, task definitions, mathematical plans, selected proofs, and validation r
 
 ## Current baseline
 
-The offline harness core is committed at `cbe3486`. It validates task documents, extracts ordered Lean blocks without joining fragments, rejects forbidden constructs, runs injectable local Lean compilation, parses diagnostics, computes failure fingerprints, and persists complete JSON and Markdown attempts. The orchestrator independently ran its 36 unit tests successfully and checked the module entry point.
+The offline core is committed at `cbe3486`; the deterministic live loop is committed at `cb143b2`; fixed-source prompt/fidelity repair is committed at `a088da4`; coded-diagnostic parsing is committed at `2af0f3d`. The current harness gate is 69 tests, and the replay-lab gate is 48 tests. The real reachability plan and first fixed task are committed at `f45efb4`; subsequent narrow proof-design task artifacts through `proof-tasks/reachability-001d.json` are committed at `ef9de4e`.
 
-The existing replay lab is the prior art for offline reconstruction, router-versus-history comparisons, and reporting. It must be reused rather than reimplemented. The tracked RunPod pod is already running and must be reused; no duplicate pod may be created and the pod must not be stopped as part of this work. Endpoint and bearer material remain only in ignored `.runpod/` state and must never enter logs, tasks, commits, tickets, or reports.
+The first reachability milestone remains blocked after several genuine bounded attempts. No candidate has compiled or been integrated. Latest run `71a8dd694b70` correctly destructures `hsound.bound` but still omits vote-value arguments in `hsound.free` and `h_gap`, and uses the wrong acceptance witness. Its complete runtime evidence is in `.tmp/reachability-001d-live/`; structural checks and statement fidelity passed, exact diagnostics were resent, the repeated-fingerprint stop fired, and the secret scan was clean.
 
-No implementation lane is running during setup. Delegation begins only after the user selects the execution model and explicitly says to proceed.
+The next queued task is `proof-tasks/reachability-001e.json` with exact complete applications and witness choices. The ticket database is authoritative for its assignment. No delegatee is running at this checkpoint.
+
+The existing replay lab remains the prior art for offline reconstruction, router-versus-history comparisons, and reporting. The tracked RunPod pod is already running and must be reused; no duplicate pod may be created and the pod must not be stopped as part of this work. Endpoint and bearer material remain only in ignored `.runpod/` state and must never enter logs, tasks, commits, tickets, or reports.
 
 ## Ratchet method
 
