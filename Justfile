@@ -82,7 +82,7 @@ runpod-create:
       --ssh=false \
       --container-disk-in-gb 160 \
       --env "{\"VLLM_API_KEY\":\"$api_key\"}" \
-      --docker-args "{{ model }} --tensor-parallel-size 1 --max-model-len 8192 --attention-backend FLASH_ATTN_MLA --tool-call-parser mistral --enable-auto-tool-choice --reasoning-parser mistral" \
+      --docker-args "{{ model }} --tensor-parallel-size 1 --max-model-len 65536 --attention-backend FLASH_ATTN_MLA --tool-call-parser mistral --enable-auto-tool-choice --reasoning-parser mistral" \
       --wait-for running \
       --wait-timeout 30m)
     pod_id=$(printf '%s' "$response" | jq -r '.id')

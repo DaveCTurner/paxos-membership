@@ -55,7 +55,11 @@ failed command, inspect it before retrying.
 - Public port: `8000/http`; no SSH.
 - vLLM model: `mistralai/Leanstral-1.5-119B-A6B`.
 - vLLM arguments:
-  `--tensor-parallel-size 1 --max-model-len 8192 --attention-backend FLASH_ATTN_MLA --tool-call-parser mistral --enable-auto-tool-choice --reasoning-parser mistral`.
+  `--tensor-parallel-size 1 --max-model-len 65536 --attention-backend FLASH_ATTN_MLA --tool-call-parser mistral --enable-auto-tool-choice --reasoning-parser mistral`.
+  The window was raised from 8192 to 65536 because the model card allows 256k
+  and recommends operating at most 200k, and `reasoning_effort high` exhausted
+  the 8192 window before producing any answer. This change requires a pod
+  recreate, not a restart.
 - The API base URL is the RunPod proxy URL in the state file.
 - The observed Secure Cloud price is `$5.29/hour`; the account also reported
   `$5.312/hour` total spend while the pod was running.
