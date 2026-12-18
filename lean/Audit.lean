@@ -35,3 +35,6 @@ import PaxosMembership
 #print axioms Reachability.preachable_agreement
 #print axioms AcceptorTrace.reports
 #print axioms AcceptorTrace.project_inv
+#print axioms AcceptorTrace.overlay_reports
+#print axioms AcceptorTrace.overlay_core
+#print axioms AcceptorTrace.overlay_inv

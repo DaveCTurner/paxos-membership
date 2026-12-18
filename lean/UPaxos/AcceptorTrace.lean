@@ -121,4 +121,78 @@ theorem project_inv (T : Topology A) (i : Nat) (a : A) (hist : History V) (v0 : 
   · exact era b (Or.inl hfree)
   · exact era b (Or.inr ⟨c, v, hbound⟩)
 
+-- ## Part 2: the multi-acceptor overlay
+
+/-- The union of every acceptor's projected facts, all at one fixed instance
+epoch `i`. This is the global overlay of a collection of local traces: each
+acceptor contributes its own free/bound reports and votes, and nothing else
+is asserted. -/ 
+def overlay (T : Topology A) (i : Nat) (v0 : V)
+    (s : A → Acceptor V) (tr : A → History V) : Paxos A Nat V where
+  lt := Nat.lt
+  topology := T
+  epochs := ⟨fun b => b, fun _ => i⟩
+  promisedFree := fun _ x b => (tr x).free b
+  promisedPrev := fun _ x b c => ∃ v, (tr x).bound b c v
+  proposed := fun _ _ => False
+  accepted := fun _ x b => ∃ v, (tr x).voted b v
+  chosen := fun _ _ => False
+  value := fun _ _ => v0
+
+/-- Every acceptor's own soundness supplies the overlay's report clauses:
+free reports exclude lower votes, bound reports carry their vote and gap. -/ 
+theorem overlay_reports (T : Topology A) (i : Nat) (v0 : V)
+    (s : A → Acceptor V) (tr : A → History V)
+    (hsound : ∀ x, Acceptor.Sound (s x) (tr x)) :
+    Reports (overlay T i v0 s tr) where
+  free := by
+    intro j x b c hp hltc hacc
+    obtain ⟨v, hv⟩ := hacc
+    exact (hsound x).free b hp c v hltc hv
+  previous := by
+    intro j x b c hp
+    obtain ⟨v, hbound⟩ := hp
+    obtain ⟨lower, actual, gap⟩ := (hsound x).bound b c v hbound
+    refine ⟨lower, ⟨v, actual⟩, ?_⟩
+    intro d hcd hdb hacc
+    obtain ⟨w, hw⟩ := hacc
+    exact gap d w hcd hdb hw
+
+/-- The overlay satisfies the core invariant; the proposal and choice clauses
+are vacuous because the overlay asserts no proposals or choices. -/ 
+theorem overlay_core (T : Topology A) (i : Nat) (v0 : V)
+    (s : A → Acceptor V) (tr : A → History V)
+    (hsound : ∀ x, Acceptor.Sound (s x) (tr x))
+    (haccept : ∀ j x b, (overlay T i v0 s tr).accepted j x b →
+      (overlay T i v0 s tr).proposed j b)
+    (hnonemptyI : ∀ e q, T.QI e q → ∃ a, q a)
+    (hnonemptyII : ∀ e q, T.QII e q → ∃ a, q a) :
+    (overlay T i v0 s tr).CoreInv where
+  order := ⟨Nat.lt_wfRel.wf,
+    fun _ _ _ hxy hyz => Nat.lt_trans hxy hyz,
+    fun a h => Nat.lt_asymm h h,
+    fun x y => Nat.lt_trichotomy x y⟩
+  ballotEraMono := fun _ _ hbc => Nat.le_of_lt hbc
+  free := (overlay_reports T i v0 s tr hsound).free
+  previous := (overlay_reports T i v0 s tr hsound).previous
+  proposal := fun _ _ hprop => False.elim hprop
+  acceptance := haccept
+  choiceEpoch := fun _ _ hchosen => False.elim hchosen
+  choice := fun _ _ hchosen => False.elim hchosen
+  nonemptyI := fun _ _ hq => hnonemptyI _ _ hq
+  nonemptyII := fun _ _ hq => hnonemptyII _ _ hq
+
+/-- The overlay satisfies the full Paxos invariant once every promised ballot
+lies at most at the fixed instance epoch `i`. -/ 
+theorem overlay_inv (T : Topology A) (i : Nat) (v0 : V)
+    (s : A → Acceptor V) (tr : A → History V)
+    (core : (overlay T i v0 s tr).CoreInv)
+    (hfloor : ∀ x b, (tr x).free b ∨ (∃ c v, (tr x).bound b c v) → b ≤ i) :
+    (overlay T i v0 s tr).Inv := by
+  refine ⟨core, ?_⟩
+  intro j x b hpromised
+  rcases hpromised with hfree | ⟨c, v, hbound⟩
+  · exact hfloor x b (Or.inl hfree)
+  · exact hfloor x b (Or.inr ⟨c, v, hbound⟩)
+
 end AcceptorTrace
