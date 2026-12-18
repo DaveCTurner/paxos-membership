@@ -87,7 +87,7 @@ class ChatResult:
 class Transport(Protocol):
     def models(self) -> dict[str, Any]: ...
 
-    def chat(self, messages: list[dict[str, Any]], *, model: str, max_tokens: int) -> ChatResult: ...
+    def chat(self, messages: list[dict[str, Any]], *, model: str, max_tokens: int, **kwargs) -> ChatResult: ...
 
 
 class HttpTransport:
@@ -97,7 +97,7 @@ class HttpTransport:
         self,
         config: EndpointConfig,
         *,
-        timeout: float = 300,
+        timeout: float = 30,
         opener: Callable[[Request, float], Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -123,7 +123,11 @@ class HttpTransport:
             value = json.loads(body.decode("utf-8"))
         except HTTPError as exc:
             raise TransportError(f"model endpoint returned HTTP {exc.code}", status=exc.code) from None
-        except (URLError, TimeoutError, OSError):
+        except TimeoutError:
+            raise TransportError("model endpoint request timed out") from None
+        except URLError as exc:
+            raise TransportError("model endpoint request timed out" if "timed out" in str(exc.reason) else "model endpoint request failed") from None
+        except OSError:
             raise TransportError("model endpoint request failed") from None
         except (UnicodeError, json.JSONDecodeError):
             raise TransportError("model endpoint returned invalid JSON") from None
@@ -153,24 +157,32 @@ class HttpTransport:
             raise TransportError("model endpoint returned an invalid response")
         return value
 
-    def chat(self, messages: list[dict[str, Any]], *, model: str, max_tokens: int) -> ChatResult:
+    def chat(
+        self, messages: list[dict[str, Any]], *, model: str, max_tokens: int,
+        temperature: float = 1.0, reasoning_effort: str = "high",
+    ) -> ChatResult:
         sent = deepcopy(messages)
-        value, latency = self._post(
-            "/v1/chat/completions",
-            {"model": model, "messages": sent, "max_tokens": max_tokens, "temperature": 0},
-        )
+        payload: dict[str, Any] = {
+            "model": model, "messages": sent, "max_tokens": max_tokens,
+            "temperature": temperature, "reasoning_effort": reasoning_effort,
+        }
+        value, latency = self._post("/v1/chat/completions", payload)
         choices = value.get("choices")
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise TransportError("model endpoint returned no completion choice")
         choice = choices[0]
         message = choice.get("message")
-        if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+        content = message.get("content") if isinstance(message, dict) else None
+        reasoning = message.get("reasoning") if isinstance(message, dict) else None
+        if not isinstance(content, str) and not (isinstance(reasoning, str) and reasoning.strip()):
             raise TransportError("model endpoint returned no text content")
+        if not isinstance(content, str):
+            content = ""
         usage = value.get("usage", {})
         finish_reason = choice.get("finish_reason")
         return ChatResult(
             messages=sent,
-            content=message["content"],
+            content=content,
             model=value.get("model") if isinstance(value.get("model"), str) else model,
             usage=usage if isinstance(usage, dict) else {},
             finish_reason=finish_reason if isinstance(finish_reason, str) else None,

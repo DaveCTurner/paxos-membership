@@ -62,8 +62,14 @@ class FakeTransport:
             raise value
         return value
 
-    def chat(self, messages, *, model, max_tokens):
-        self.chat_calls.append({"messages": deepcopy(messages), "model": model, "max_tokens": max_tokens})
+    def chat(
+        self, messages: list[dict[str, Any]], *, model: str, max_tokens: int,
+        temperature: float = 1.0, reasoning_effort: str = "high",
+    ) -> ChatResult:
+        self.chat_calls.append({
+            "messages": deepcopy(messages), "model": model, "max_tokens": max_tokens,
+            "temperature": temperature, "reasoning_effort": reasoning_effort,
+        })
         value = self.responses.pop(0) if self.responses else TransportError("no fake response available")
         if isinstance(value, Exception):
             raise value

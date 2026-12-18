@@ -10,6 +10,9 @@ from typing import Any, Mapping
 
 DEFAULT_CONTEXT_WINDOW = 8192
 DEFAULT_CONTEXT_BUDGET = 0.8
+DEFAULT_TEMPERATURE = 1.0
+DEFAULT_REASONING_EFFORT = "high"
+_REASONING_EFFORTS = {"none", "low", "medium", "high"}
 
 
 class TaskValidationError(ValueError):
@@ -30,6 +33,8 @@ class Task:
     fixed_source: str | None = None
     context_window: int = DEFAULT_CONTEXT_WINDOW
     context_budget: float = DEFAULT_CONTEXT_BUDGET
+    temperature: float = DEFAULT_TEMPERATURE
+    reasoning_effort: str = DEFAULT_REASONING_EFFORT
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -45,6 +50,8 @@ class Task:
             "fixed_source": self.fixed_source,
             "context_window": self.context_window,
             "context_budget": self.context_budget,
+            "temperature": self.temperature,
+            "reasoning_effort": self.reasoning_effort,
         }
 
 
@@ -110,6 +117,12 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
         or not 0 < context_budget <= 1
     ):
         raise TaskValidationError("context_budget must be a number in (0, 1]")
+    temperature = value.get("temperature", DEFAULT_TEMPERATURE)
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
+        raise TaskValidationError("temperature must be a number in [0, 2]")
+    reasoning_effort = value.get("reasoning_effort", DEFAULT_REASONING_EFFORT)
+    if reasoning_effort not in _REASONING_EFFORTS:
+        raise TaskValidationError("reasoning_effort must be one of: none, low, medium, high")
     return Task(
         task_id=_text(value["task_id"], "task_id"),
         intended_theorem=_text(value["intended_theorem"], "intended_theorem"),
@@ -123,6 +136,8 @@ def validate_task(value: Mapping[str, Any], *, base_dir: Path | None = None) -> 
         fixed_source=fixed_source,
         context_window=context_window,
         context_budget=float(context_budget),
+        temperature=float(temperature),
+        reasoning_effort=reasoning_effort,
     )
 
 

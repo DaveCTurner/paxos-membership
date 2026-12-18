@@ -28,6 +28,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     live.add_argument("--model")
     live.add_argument("--max-tokens", type=int)
     live.add_argument("--candidate-index", type=int)
+    live.add_argument("--temperature", type=float)
+    live.add_argument("--reasoning-effort", choices=("none", "low", "medium", "high"))
+    live.add_argument("--timeout", type=float, default=30, help="seconds to wait for each model response")
     args = parser.parse_args(argv)
     try:
         if args.command == "live":
@@ -41,10 +44,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise ValueError("live output_dir must be inside the repository's ignored .tmp directory")
             if args.candidate_index is not None and args.candidate_index < 0:
                 raise ValueError("candidate-index must be non-negative")
-            transport = HttpTransport(load_endpoint_config(args.state_dir or repo / ".runpod" / "state"))
+            transport = HttpTransport(load_endpoint_config(args.state_dir or repo / ".runpod" / "state"), timeout=args.timeout)
             result = run_live(
                 task, transport, output, model=args.model, max_tokens=args.max_tokens,
-                candidate_index=args.candidate_index,
+                candidate_index=args.candidate_index, temperature=args.temperature,
+                reasoning_effort=args.reasoning_effort,
             )
             print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
             return 0 if result.state == "semantic_review_pending" else 1

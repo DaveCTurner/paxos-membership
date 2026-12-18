@@ -57,7 +57,27 @@ class FixedSourceTests(unittest.TestCase):
             self.assertIn("def acceptorView", prompt)
             self.assertIn("theorem acceptorView_reports {s : Acceptor V} {h : History V}", prompt)
         retry = transport.chat_calls[1]["messages"][0]["content"]
-        self.assertIn("Failing candidate:\n\n", retry)
+        self.assertNotIn("Candidate.lean:\n```lean\n", retry)
+        self.assertNotIn("```console", retry)
+
+    def test_retry_shows_the_lake_command_and_its_raw_output_as_a_shell_session(self) -> None:
+        candidate = self.task.fixed_source + "\n:= by\n  trivial"
+        calls = []
+
+        def runner(command, **kwargs):
+            calls.append(command)
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(command, 1, "/x/Candidate.lean:9:4: error: unsolved goals\n", "")
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        transport = FakeTransport([self.lean(candidate), self.lean(candidate)])
+        result = run_live(self.task, transport, self.root / "attempts", compiler_runner=runner)
+        self.assertEqual(result.state, "semantic_review_pending")
+        retry = transport.chat_calls[1]["messages"][0]["content"]
+        self.assertIn("```console\n$ lake env lean", retry)
+        self.assertIn("\n/x/Candidate.lean:9:4: error: unsolved goals\n[exit status: 1]\n```", retry)
+        self.assertIn("Make the command above exit with status 0", retry)
+        self.assertNotIn("Complete exact compiler diagnostic", retry)
         self.assertEqual(result.attempts[1].statement_fidelity["status"], "verified")
 
     def test_self_referential_true_candidate_is_drift_despite_successful_compile(self) -> None:

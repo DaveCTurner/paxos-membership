@@ -7,12 +7,13 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 import json
 import math
+import sys
 from pathlib import Path
 import time
 from typing import Any, Callable
 from uuid import uuid4
 
-from .compiler import Runner, compile_candidate
+from .compiler import CompilationResult, Runner, compile_candidate
 from .diagnostics import fingerprint_diagnostic
 from .extraction import extract_response
 from .persistence import Attempt, save_attempt
@@ -68,7 +69,31 @@ def _fixed_source_section(task: Task) -> str:
     return f"\nFixed Lean source and context:\n```lean\n{task.fixed_source}\n```\n"
 
 
+def _console_block(compilation: CompilationResult) -> str:
+    command = list(compilation.command)
+    if compilation.candidate_path in command:
+        command[command.index(compilation.candidate_path)] = Path(compilation.candidate_path).name
+    lines = ["```console", "$ " + " ".join(command)]
+    output = compilation.stdout or compilation.stderr
+    if compilation.stdout and compilation.stderr:
+        output = compilation.stdout + ("\n" if not compilation.stdout.endswith("\n") else "") + compilation.stderr
+    if output.strip():
+        lines.append(output.rstrip("\n"))
+    lines.append(f"[exit status: {compilation.exit_code}]")
+    lines.append("```")
+    return "\n".join(lines) + "\n"
+
+
+def console_session(parent: Attempt) -> str:
+    """The compile step as a shell session: the command, its raw output, its status."""
+    if parent.compiler is None:
+        return ""
+    return _console_block(parent.compiler)
+
+
 def build_retry_messages(task: Task, parent: Attempt, instruction: str) -> list[dict[str, Any]]:
+    session = console_session(parent)
+    candidate = _failing_candidate(parent)
     return [{
         "role": "user",
         "content": (
@@ -76,11 +101,19 @@ def build_retry_messages(task: Task, parent: Attempt, instruction: str) -> list[
             "premises, placeholders, or change the theorem statement.\n\n"
             f"Intended theorem:\n{task.intended_theorem}\n"
             f"{_fixed_source_section(task)}\n"
-            f"Failing candidate:\n{_failing_candidate(parent)}\n\n"
-            f"Complete exact compiler diagnostic:\n{diagnostic_text(parent)}\n\n"
-            f"Instruction: {instruction}\n"
+            + (f"Candidate.lean:\n```lean\n{candidate}\n```\n\n" if candidate.strip() else "")
+            + session
+            + (
+                "Instruction: Make the command above exit with status 0 by fixing Candidate.lean. "
+                "Return one complete replacement Lean block.\n"
+                if session else f"Instruction: {instruction}\n"
+            )
         ),
     }]
+
+
+def _log(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
 
 
 def _message_chars(messages: list[dict[str, Any]]) -> int:
@@ -144,6 +177,8 @@ def run_live(
     model: str | None = None,
     max_tokens: int | None = None,
     candidate_index: int | None = None,
+    temperature: float | None = None,
+    reasoning_effort: str | None = None,
     compiler_runner: Runner | None = None,
     readiness_max_probes: int = 30,
     readiness_interval: float = 5,
@@ -160,6 +195,8 @@ def run_live(
     output.mkdir(parents=True, exist_ok=True)
     run_id = uuid4().hex[:12]
     selected_model = model or task.model or DEFAULT_MODEL
+    selected_temperature = temperature if temperature is not None else task.temperature
+    selected_effort = reasoning_effort or task.reasoning_effort
     readiness = wait_for_models(
         transport,
         max_probes=readiness_max_probes,
@@ -218,8 +255,16 @@ def run_live(
             state = "context_budget_exhausted"
             break
         try:
-            response = transport.chat(messages, model=selected_model, max_tokens=token_limit)
-        except TransportError:
+            _log(
+                f"[{attempt_id}] REQUEST SENT to {selected_model}: {prompt_chars} chars, "
+                f"max_tokens {token_limit}, temperature {selected_temperature}, reasoning_effort {selected_effort}"
+            )
+            response = transport.chat(
+                messages, model=selected_model, max_tokens=token_limit,
+                temperature=selected_temperature, reasoning_effort=selected_effort,
+            )
+        except TransportError as exc:
+            _log(f"[{attempt_id}] TRANSPORT ERROR: {exc}" + (f" (HTTP {exc.status})" if exc.status else ""))
             decision = Decision(
                 "endpoint_unavailable", "stop", 1.0,
                 "model endpoint request failed; no pod lifecycle action is permitted",
@@ -264,11 +309,20 @@ def run_live(
         structural = check_structure(selected.text) if selected else StructuralResult(True)
         fidelity = assess_fidelity(task.intended_theorem, selected.text, fixed_source=task.fixed_source) if selected else Fidelity("unknown", "no candidate selected")
         compilation = None
+        _log(
+            f"[{attempt_id}] RESPONSE RECEIVED: finish={response.finish_reason}, "
+            f"prompt_tokens={response.usage.get('prompt_tokens')}, "
+            f"completion_tokens={response.usage.get('completion_tokens')}, "
+            f"latency={response.latency_seconds:.1f}s, lean_blocks={len(extraction.blocks)}"
+        )
         if selected is not None and structural.accepted:
             compilation = compile_candidate(
                 selected.text, task.project_root, filename="Candidate.lean",
                 runner=compiler_runner,
             )
+            _log(f"[{attempt_id}] COMPILE exit status {compilation.exit_code}")
+            for line in _console_block(compilation).splitlines():
+                _log("    " + line)
         retries_remaining = max(0, task.retry_budget - retry_number)
         responses_remaining = task.response_budget - retry_number
         decision = route_candidate(
@@ -317,6 +371,7 @@ def run_live(
         save_attempt(attempt, output)
         attempts.append(attempt)
         decisions.append(decision.to_dict())
+        _log(f"[{attempt_id}] ROUTER: {decision.classification} -> {decision.action}")
         if parent_id is not None and diagnostic_text(attempts[-2]):
             sent_in = attempt_id if any(
                 diagnostic_text(attempts[-2]) in str(message.get("content", ""))
