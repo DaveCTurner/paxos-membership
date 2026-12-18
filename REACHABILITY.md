@@ -158,6 +158,13 @@ items 3-5.
 
 ## Selected first milestone
 
+**Status: proved and integrated.** The human-selected candidate from live run
+`607218e14b9d` is in `lean/UPaxos/Reachability.lean`, imported by
+`lean/PaxosMembership.lean`, and included in `lean/Audit.lean`. It proves the two
+report clauses for the partial single-acceptor view. It does not prove global
+transition reachability or compose acceptor traces into a distributed history;
+those remain the later milestones below.
+
 ### Why this slice
 
 The local acceptor induction already exists, while no global transition system

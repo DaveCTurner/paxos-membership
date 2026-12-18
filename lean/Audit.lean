@@ -14,3 +14,4 @@ import PaxosMembership
 #print axioms ballotOrder
 #print axioms next_ballot
 #print axioms AppendOnly.prefix_stable_under_extension
+#print axioms Reachability.acceptorView_reports

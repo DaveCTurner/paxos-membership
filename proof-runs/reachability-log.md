@@ -73,10 +73,12 @@ preamble.
 
 ## Current state
 
-The first milestone has a compiling candidate, `607218e14b9d`, preserved at
-`proof-runs/reachability-001e-607218e14b9d.lean`. It is structurally clean,
-statement fidelity is verified, and its axiom audit is `[propext, Quot.sound]`.
-It is awaiting explicit human semantic review and selection under ticket 1179;
-nothing has been integrated into production. The proof uses
+The first milestone is proved and integrated under ticket 1179. The selected
+candidate `607218e14b9d` is preserved at
+`proof-runs/reachability-001e-607218e14b9d.lean` and now lives in production as
+`lean/UPaxos/Reachability.lean`. It is structurally clean, statement fidelity is
+verified, and its axiom audit is `[propext, Quot.sound]`. The full Lake build
+passes 479 jobs and the delayed-ballot regression is intact. The proof uses
 `Acceptor.trace_sound trace`, `hsound.free`, `hsound.bound`, and `h_gap` exactly
-as the fixed milestone specifies.
+as the fixed milestone specifies. Global transition preservation and
+acceptor-trace composition remain the next unproved milestones.
