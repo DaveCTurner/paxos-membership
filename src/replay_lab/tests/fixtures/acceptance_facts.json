@@ -1,0 +1,58 @@
+{
+  "session_id": "01a2869c-5b3f-73e2-8c15-98fed2a6d191",
+  "facts": [
+    {
+      "id": "attempt1_removed_trans_and_misused_total",
+      "attempt_id": "attempt1_synod_minimal",
+      "assertions": {
+        "order_has_trans": false,
+        "order_has_total": true,
+        "contains_ho_total_application": true,
+        "compiler_exit_code": 1,
+        "diagnostic_contains_ho_total": true
+      }
+    },
+    {
+      "id": "attempt5_contains_sorry",
+      "attempt_id": "attempt5_bounded_maximum",
+      "assertions": {
+        "forbidden_tokens_contains_sorry": true,
+        "compiler_ran": true
+      }
+    },
+    {
+      "id": "attempt2_compiled_but_strengthened_premise",
+      "attempt_id": "attempt2_quorum_choice",
+      "assertions": {
+        "compiler_exit_code": 0,
+        "contains_s6_premise": true,
+        "s6_is_quorum_implies_proposed": true
+      }
+    },
+    {
+      "id": "corrected_quorum_choice_removed_premise",
+      "attempt_id": "repair2_round1",
+      "assertions": {
+        "compiler_exit_code": 0,
+        "contains_s6_premise": false,
+        "contains_local_prop_of_quorum": true
+      }
+    },
+    {
+      "id": "attempt1_exact_diagnostic_not_sent_back",
+      "attempt_id": "attempt1_synod_minimal",
+      "assertions": {
+        "diagnostic_feedback_exact_sent": false,
+        "diagnostic_feedback_equivalent_sent": true
+      }
+    },
+    {
+      "id": "later_prompts_have_semantic_corrections",
+      "attempt_id": "repair2_round1",
+      "assertions": {
+        "prompt_mentions_unnecessary_invariant": true,
+        "prompt_contains_attempt1_exact_diagnostic": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+[project]
+name = "paxos-replay-lab"
+version = "0.1.0"
+description = "Read-only offline replay harness for Codex and Leanstral proof-engineering sessions"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+paxos-replay = "replay_lab.__main__:main"
+
+[tool.uv]
+package = true
