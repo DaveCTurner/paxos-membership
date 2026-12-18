@@ -12,13 +12,13 @@ Process, task definitions, mathematical plans, selected proofs, and validation r
 
 ## Current baseline
 
-The offline core is committed at `cbe3486`; the deterministic live loop is committed at `cb143b2`; fixed-source prompt/fidelity repair is committed at `a088da4`; coded-diagnostic parsing is committed at `2af0f3d`. The current harness gate is 69 tests, and the replay-lab gate is 48 tests. The real reachability plan and first fixed task are committed at `f45efb4`; subsequent narrow proof-design task artifacts through `proof-tasks/reachability-001d.json` are committed at `ef9de4e`.
+The harness is committed under `src/leanstral_harness/`: offline core `cbe3486`, live loop `cb143b2`, fixed-source fidelity `a088da4`, coded diagnostics `2af0f3d`, the 80%-of-context request cap `6def55e`, and the shell-session compiler feedback with per-request terminal logging `56b74d8`. The harness gate is 78 tests; the replay-lab gate is 48. The reachability plan is `f45efb4` and the proof tasks are `reachability-001.json` through `reachability-001e.json`. The run log is `proof-runs/reachability-log.md`.
 
-The first reachability milestone remains blocked after several genuine bounded attempts. No candidate has compiled or been integrated. Latest run `71a8dd694b70` correctly destructures `hsound.bound` but still omits vote-value arguments in `hsound.free` and `h_gap`, and uses the wrong acceptance witness. Its complete runtime evidence is in `.tmp/reachability-001d-live/`; structural checks and statement fidelity passed, exact diagnostics were resent, the repeated-fingerprint stop fired, and the secret scan was clean.
+The first reachability milestone remains blocked after eight genuine live runs and roughly twenty model requests. No candidate has compiled, so no candidate axiom audit exists and nothing was integrated. Every recorded failure has been proof-design: the model repeatedly destructures `h.bound`, `h_voted`, or `hvoted` as if they were inductive, or puts a proof where a value belongs in `h_gap`.
 
-The next queued task is `proof-tasks/reachability-001e.json` with exact complete applications and witness choices. The ticket database is authoritative for its assignment. No delegatee is running at this checkpoint.
+Serving alignment against the published model card (`mistralai/Leanstral-1.5-119B-A6B`, 256k context, temperature 1.0, reasoning effort `none` or `high`): the harness sends temperature 1.0 and `reasoning_effort`, reads the separate `reasoning` channel, caps requests at 80% of the window, and stops each request after 30 seconds. Two limits are outside the script: the tracked pod serves only `--max-model-len 8192` (the model card says 256k), and `reasoning_effort high` needs more tokens than that window allows, so runs use `none` until the pod is recreated with a larger window, which requires the user's explicit lifecycle decision.
 
-The existing replay lab remains the prior art for offline reconstruction, router-versus-history comparisons, and reporting. The tracked RunPod pod is already running and must be reused; no duplicate pod may be created and the pod must not be stopped as part of this work. Endpoint and bearer material remain only in ignored `.runpod/` state and must never enter logs, tasks, commits, tickets, or reports.
+The tracked pod must be reused as-is; no duplicate pod may be created and the pod must not be stopped as part of this work. Endpoint and bearer material remain only in ignored `.runpod/` state and must never enter logs, tasks, commits, tickets, or reports.
 
 ## Ratchet method
 
