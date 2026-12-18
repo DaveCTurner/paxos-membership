@@ -6,7 +6,7 @@ This document is the committed development contract for ticket `1170`.
 
 Build a local Python harness that runs a sustained Codex–Leanstral proof-engineering loop on RunPod, routes compiler failures to appropriate repairs, and supports offline replay of past Codex rollouts. The harness must start the pod once, retain its identity and credentials, and replay experiments without starting or stopping infrastructure.
 
-Work in `/Users/Shared/UnboundedViewstampedReplication/paxos-membership`. Preserve existing work. Do not change the Isabelle sources, paper, or production Lean proofs merely to test the harness. Candidate proofs and replay outputs belong in ignored scratch directories. Do not create branches, worktrees, commits, or use sub-agents during implementation.
+Work in `/Users/Shared/UnboundedViewstampedReplication/paxos-membership`. Preserve existing work. Do not change the Isabelle sources, paper, or production Lean proofs merely to test the harness. Candidate proofs and replay outputs belong in ignored runtime scratch directories. Implementation uses bounded one-ticket delegatee lanes; the orchestrator reviews, tests, and commits each green lane. Do not create branches or worktrees.
 
 ### Existing infrastructure
 
