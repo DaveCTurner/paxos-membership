@@ -30,3 +30,6 @@ lean/.lake/
 .venv/
 __pycache__/
 *.py[cod]
+
+# RunPod local tooling and secret pod state
+.runpod/

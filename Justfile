@@ -1,34 +1,69 @@
 set shell := ["/bin/zsh", "-cu"]
 
 root := justfile_directory()
-ctl := root / ".tmp/bin/runpodctl"
-state := root / ".tmp/leanstral-pod-state.json"
-keyfile := root / ".tmp/leanstral-vllm-key"
+ctl := root / ".runpod/bin/runpodctl"
+state := root / ".runpod/state/leanstral-pod-state.json"
+keyfile := root / ".runpod/state/leanstral-vllm-key"
 pod-name := "leanstral-upaxos-proof-pairing"
 image := "vllm/vllm-openai:v0.32.0"
 gpu := "NVIDIA H200"
 model := "mistralai/Leanstral-1.5-119B-A6B"
 
-# Show the control-plane account and current tracked pod.
-check:
+# Show the RunPod account, tracked pod, and account running pods.
+runpod-status:
     @echo "== RunPod control plane =="
     {{ ctl }} user
     @echo "== tracked pod =="
     @if [ -f {{ state }} ]; then jq . {{ state }}; else echo "none"; fi
-    @echo "== running pods =="
+    @echo "== account running pods =="
     {{ ctl }} pod list
 
-# Start the Leanstral vLLM pod, tracking its id, API key, and proxy URL.
-start:
+# Start the existing tracked pod. This never creates a second pod.
+runpod-up:
+    #!/bin/zsh
+    set -euo pipefail
+    [ -f {{ state }} ] || { echo "no tracked pod; run 'just runpod-create' once"; exit 1; }
+    pod_id=$(jq -r .id {{ state }})
+    if [ -z "$pod_id" ] || [ "$pod_id" = "null" ]; then
+      echo "tracked state has no pod id; refusing to start" >&2
+      exit 1
+    fi
+    {{ ctl }} pod start "$pod_id" >/dev/null
+    state_next={{ state }}.next
+    {{ ctl }} pod get "$pod_id" | jq '. | {id:.id, name:.name, runtimeStatus:.runtimeStatus, desiredStatus:.desiredStatus, image:.imageName, proxy_url:("https://\(.id)-8000.proxy.runpod.net"), started_at:(now | todate)}' > "$state_next"
+    chmod 600 "$state_next"
+    mv "$state_next" {{ state }}
+    jq . {{ state }}
+
+# Stop the existing tracked pod. This is idempotent.
+runpod-stop:
+    #!/bin/zsh
+    set -euo pipefail
+    [ -f {{ state }} ] || { echo "no tracked pod"; exit 0; }
+    pod_id=$(jq -r .id {{ state }})
+    desired=$(jq -r .desiredStatus {{ state }})
+    if [ "$desired" != "EXITED" ]; then
+      {{ ctl }} pod stop "$pod_id"
+    else
+      echo "tracked pod is already stopped; no RunPod action taken"
+    fi
+    state_next={{ state }}.next
+    {{ ctl }} pod get "$pod_id" | jq '. | {id:.id, name:.name, runtimeStatus:.runtimeStatus, desiredStatus:.desiredStatus, image:.imageName, proxy_url:("https://\(.id)-8000.proxy.runpod.net"), stopped_at:(now | todate)}' > "$state_next"
+    chmod 600 "$state_next"
+    mv "$state_next" {{ state }}
+    jq . {{ state }}
+
+# Create the first Leanstral pod and write its local tracking state. Refuses if state exists.
+runpod-create:
     #!/bin/zsh
     set -euo pipefail
     if [ -f {{ state }} ]; then
-      echo "refusing to start: {{ state }} already exists"
-      echo "delete that state with just leanstral-stop or just leanstral-clean-state"
+      echo "refusing to create: {{ state }} already exists"
+      echo "use 'just runpod-up' to start the tracked pod"
       exit 1
     fi
     api_key=$(openssl rand -base64 32 | tr -d '\n+/=' | cut -c1-32)
-    echo "creating H200 pod (H200 hourly rate shown by just leanstral-stock)"
+    echo "creating H200 pod; Secure Cloud price is shown by 'just runpod-stock'"
     response=$({{ ctl }} pod create \
       --name "{{ pod-name }}" \
       --image "{{ image }}" \
@@ -51,14 +86,17 @@ start:
     fi
     printf '%s' "$api_key" > {{ keyfile }}
     chmod 600 {{ keyfile }}
-    printf '%s\n' "$response" | jq --arg id "$pod_id" '{id:$id, name:.name, runtimeStatus:.runtimeStatus, desiredStatus:.desiredStatus, image:.imageName, proxy_url:("https://\($id)-8000.proxy.runpod.net"), started_at:(now | todate)}' > {{ state }}
+    state_next={{ state }}.next
+    printf '%s\n' "$response" | jq '. | {id:.id, name:.name, runtimeStatus:.runtimeStatus, desiredStatus:.desiredStatus, image:.imageName, proxy_url:("https://\(.id)-8000.proxy.runpod.net"), created_at:(now | todate), started_at:(now | todate)}' > "$state_next"
+    chmod 600 "$state_next"
+    mv "$state_next" {{ state }}
     jq . {{ state }}
 
-# Poll the tracked pod until the vLLM OpenAI endpoint answers.
-wait:
+# Poll the tracked vLLM endpoint until the model appears.
+runpod-wait:
     #!/bin/zsh
     set -euo pipefail
-    [ -f {{ state }} ] || { echo "no tracked pod; run just start"; exit 1; }
+    [ -f {{ state }} ] || { echo "no tracked pod; run 'just runpod-create' once"; exit 1; }
     pod_id=$(jq -r .id {{ state }})
     proxy=$(jq -r .proxy_url {{ state }})
     for i in {1..60}; do
@@ -74,21 +112,10 @@ wait:
     echo "endpoint not ready after 5 minutes" >&2
     exit 1
 
-# Stop the tracked pod and record the transition.
-leanstral-stop:
-    #!/bin/zsh
-    set -euo pipefail
-    [ -f {{ state }} ] || { echo "no tracked pod"; exit 0; }
-    pod_id=$(jq -r .id {{ state }})
-    {{ ctl }} pod stop "$pod_id"
-    {{ ctl }} pod get "$pod_id" | jq '. | {id:.id, runtimeStatus:.runtimeStatus, desiredStatus:.desiredStatus, stopped_at:(now | todate)}' > {{ root }}/.tmp/leanstral-pod-stop.json
-    rm -f {{ keyfile }}
-    jq . {{ root }}/.tmp/leanstral-pod-stop.json
-
-# Remove stale tracking state without touching RunPod.
-leanstral-clean-state:
+# Remove stale local tracking state without changing RunPod.
+runpod-clean-state:
     @rm -i {{ state }} {{ keyfile }}
 
-# Read H200 stock and price.
-leanstral-stock:
+# Show H200 stock and the Secure Cloud price.
+runpod-stock:
     {{ ctl }} gpu list | jq '.[] | select(.gpuId == "{{ gpu }}")'
