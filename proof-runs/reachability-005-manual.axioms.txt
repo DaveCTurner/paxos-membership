@@ -1,0 +1,2 @@
+'Reachability.acceptance_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Reachability.AcceptanceWitness.acceptance_is_reachable' depends on axioms: [propext, Classical.choice, Quot.sound]

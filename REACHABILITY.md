@@ -554,3 +554,29 @@ A concrete reachability witness is preserved at
 adds a guarded free promise, then adds a proposal, and proves the final
 history satisfies `Inv`, contains the new `proposed` fact, and carries the new
 proposal value. Its audit has no `sorryAx`.
+
+## Selected fifth milestone: acceptance transition
+
+**Status: proved and integrated.** `Reachability.acceptance_inv` is proved in
+`lean/UPaxos/PromiseTransitions.lean`, imported by `lean/PaxosMembership.lean`,
+and audited in `lean/Audit.lean`. Its audit is
+`[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
+
+The statement follows Turner's guarded acceptance addition:
+
+- `proposed`: the accepted ballot is already proposed in that instance;
+- `freeLe`: every free promise by that acceptor in that slot is for the same
+  ballot or a lower one;
+- `boundLe`: every bound promise by that acceptor in that slot is for the same
+  ballot or a lower one.
+
+These guards are exactly what the free-promise exclusion and bound-report gap
+need when a new acceptance is added. The proof preserves every other field,
+reuses the old report facts, and contradicts a forbidden new acceptance using
+ballot transitivity and irreflexivity.
+
+A concrete reachability witness is preserved at
+`proof-runs/reachability-005-witness.lean`. It extends the empty → free
+promise → proposal chain with a guarded acceptance and proves the final
+history satisfies `Inv` and contains the new `accepted` fact. Its audit has no
+`sorryAx`.
