@@ -10,3 +10,4 @@ import UPaxos.Reachability
 import UPaxos.GlobalFrame
 import UPaxos.PromiseTransitions
 import UPaxos.PipelineTransitions
+import UPaxos.ReachableHistory
