@@ -19,3 +19,4 @@ import PaxosMembership
 #print axioms Reachability.step_frames
 #print axioms Reachability.freePromise_inv
 #print axioms Reachability.boundPromise_inv
+#print axioms Reachability.proposal_inv

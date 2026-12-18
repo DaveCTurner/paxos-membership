@@ -525,3 +525,32 @@ underspecifies the epoch guard for `Pipeline.Inv`: it supplies a bound at
 does not state the value/maximum guards identified above. That task must be
 corrected before any further multi-promise experiment; no Pipeline candidate
 from that experiment was integrated.
+
+## Selected fourth milestone: proposal transition
+
+**Status: proved and integrated.** `Reachability.proposal_inv` is proved in
+`lean/UPaxos/PromiseTransitions.lean`, imported by `lean/PaxosMembership.lean`,
+and audited in `lean/Audit.lean`. Its audit is
+`[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
+
+The statement follows Turner's guarded proposal addition:
+
+- `fresh`: the ballot is not already proposed in that instance;
+- `quorum`: a phase-I quorum from the ballot's epoch has promised the ballot;
+- `promises`: every quorum member supplied either a free promise for the
+  ballot or a bound report for it;
+- `greatest`: if any collected report is bound, the proposed value is the
+  value of a greatest bound report from that quorum.
+
+Freshness is necessary for the global value update. A proposal writes the
+value at `(i,b)`, while an earlier proposal in the same instance may have used
+ballot `b` as its greatest bound report. Since a bound report's ballot is
+accepted and acceptance implies proposal, freshness excludes that interference;
+the proof makes this argument explicit rather than silently changing an old
+proposal's value.
+
+A concrete reachability witness is preserved at
+`proof-runs/reachability-004-witness.lean`. It starts from the empty history,
+adds a guarded free promise, then adds a proposal, and proves the final
+history satisfies `Inv`, contains the new `proposed` fact, and carries the new
+proposal value. Its audit has no `sorryAx`.
