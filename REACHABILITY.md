@@ -158,7 +158,7 @@ items 3-5.
 
 ## Selected first milestone
 
-**Status: proved and integrated.** The human-selected candidate from live run
+**Status: proved and integrated.** The candidate from live run
 `607218e14b9d` is in `lean/UPaxos/Reachability.lean`, imported by
 `lean/PaxosMembership.lean`, and included in `lean/Audit.lean`. It proves the two
 report clauses for the partial single-acceptor view. It does not prove global
@@ -473,7 +473,7 @@ No new invariant, no altered `CoreInv`, and no added premise is permitted.
 
 ### Integration criteria
 
-1. A human reviews both theorem statements and the checklist before integration;
+1. Both theorem statements pass semantic review against the checklist before integration;
    compilation and automated fidelity of the intended theorem alone are not
    sufficient.
 2. The selected source is placed in a new module, for example

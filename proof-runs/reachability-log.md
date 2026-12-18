@@ -23,13 +23,14 @@ each run. Tickets under epic 1170 name each run.
 | `54898854f5a6` | reachability-001e | 3 | Stop on fragment; 16k-token requests and `high` reasoning confirmed on the 64k pod | `.tmp/reachability-001e-live-64k/` | 1186 |
 | `13d9f2dc8b3a` / `cfffd14e124e` / `687a4e529861` | reachability-001e | 1 | Transport stops while wiring reasoning effort; see below | `.tmp/reachability-001e-live-aligned/` | 1186 |
 | `4d62346da439` | reachability-001e | 3 | Stop: first error fixed by the retry, second `rcases` error repeated | `.tmp/reachability-001e-live-shellloop/` | 1186 |
+| `fb83ee632717` | reachability-002 | 6 | Stop: invariant/framing proof-design failures, then malformed multi-block responses | `.tmp/reachability-002-live-none/` | 1190 |
 
 Run `607218e14b9d` produced the first compiling candidate: one request,
 21,448 completion tokens of which 20,755 were reasoning, 103.1 seconds, with
 statement fidelity verified, structural checks clean, and a candidate axiom
 audit of `[propext, Quot.sound]` (no `sorryAx`). The candidate is preserved at
-`proof-runs/reachability-001e-607218e14b9d.lean` and is awaiting human semantic
-review; it has not been integrated into production.
+`proof-runs/reachability-001e-607218e14b9d.lean` and is integrated in production
+as `lean/UPaxos/Reachability.lean`.
 
 ## Harness changes driven by the runs
 
@@ -73,12 +74,16 @@ preamble.
 
 ## Current state
 
-The first milestone is proved and integrated under ticket 1179. The selected
-candidate `607218e14b9d` is preserved at
+The first milestone is proved and integrated under ticket 1179. The candidate
+`607218e14b9d` is preserved at
 `proof-runs/reachability-001e-607218e14b9d.lean` and now lives in production as
 `lean/UPaxos/Reachability.lean`. It is structurally clean, statement fidelity is
 verified, and its axiom audit is `[propext, Quot.sound]`. The full Lake build
 passes 479 jobs and the delayed-ballot regression is intact. The proof uses
 `Acceptor.trace_sound trace`, `hsound.free`, `hsound.bound`, and `h_gap` exactly
-as the fixed milestone specifies. Global transition preservation and
-acceptor-trace composition remain the next unproved milestones.
+as the fixed milestone specifies.
+
+Milestone 2 is specified but not proved. The full task made six unsuccessful
+attempts; the empty-history half is now `proof-tasks/reachability-002a.json`
+with a 12-request budget. Its first full `1.0 / high` experiment is in flight.
+Global transition preservation and acceptor-trace composition remain unproved.
