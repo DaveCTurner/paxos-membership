@@ -1,0 +1,53 @@
+{
+  "task_id": "reachability-002a",
+  "intended_theorem": "Reachability.emptyHistory_inv",
+  "initial_prompt": "Prove exactly `Reachability.emptyHistory_inv` below. Return one complete Lean source file in a single fenced `lean` block. Do not change the imports, definitions, theorem name, binders, premises, or conclusion. Do not use `sorry`, `admit`, `native_decide`, new axioms, or additional assumptions. Helper lemmas are allowed only if the fixed statement remains unchanged.\n\nThis is only the empty-history half of milestone 2. Construct the existing `Paxos.CoreInv` and `Paxos.Inv` directly. All message predicates are false, so the report, proposal, acceptance, and choice clauses are vacuous. Take the order laws, ballot-era monotonicity, and quorum nonemptiness from `S`. `default` only totalizes `Paxos.value`.",
+  "retry_budget": 11,
+  "response_budget": 12,
+  "max_tokens": 16384,
+  "context_window": 65536,
+  "context_budget": 0.8,
+  "project_root": "../lean",
+  "fixed_source": "import UPaxos.Paxos\n\nnamespace Reachability\n\nvariable {A B V : Type}\n\n/-- The strict ballot-order laws required by `Paxos.CoreInv.order`. -/\nstructure BallotOrder (B : Type) where\n  lt : B → B → Prop\n  wf : WellFounded lt\n  trans : ∀ a b c, lt a b → lt b c → lt a c\n  irrefl : ∀ a, ¬ lt a a\n  total : ∀ a b, lt a b ∨ a = b ∨ lt b a\n\n/-- Static protocol parameters. The order and quorum clauses are parameters,\nnot consequences of an empty message history. -/\nstructure StaticProtocol (A B V : Type) where\n  order : BallotOrder B\n  topology : Topology A\n  epochs : Topology.Epochs B\n  ballotEraMono : ∀ b c, order.lt c b → epochs.ballot c ≤ epochs.ballot b\n  nonemptyI : ∀ e q, topology.QI e q → ∃ a, q a\n  nonemptyII : ∀ e q, topology.QII e q → ∃ a, q a\n  default : V\n\n/-- The empty global history, with a total default-valued proposal function. -/\ndef emptyHistory (S : StaticProtocol A B V) : Paxos A B V where\n  lt := S.order.lt\n  topology := S.topology\n  epochs := S.epochs\n  promisedFree := fun _ _ _ => False\n  promisedPrev := fun _ _ _ _ => False\n  proposed := fun _ _ => False\n  accepted := fun _ _ _ => False\n  chosen := fun _ _ => False\n  value := fun _ _ => S.default\n\n/-- The empty global history satisfies the existing Paxos invariant. -/\ntheorem emptyHistory_inv (S : StaticProtocol A B V) :\n    (emptyHistory (A := A) (B := B) (V := V) S).Inv\n",
+  "source_references": {
+    "lean_types": [
+      "lean/UPaxos/Paxos.lean:4-13",
+      "lean/UPaxos/Synod.lean:36-40",
+      "lean/UPaxos/Topology.lean:4-18"
+    ],
+    "turner": [
+      "isabelle/PropNo.thy:5-16",
+      "isabelle/Topology.thy:5-26,40-48",
+      "isabelle/Paxos.thy:5-10,64-90",
+      "isabelle/Invariants.thy:33-76",
+      "isabelle/Invariants.thy:883-958"
+    ],
+    "baseline_commit": "7a7976720c9cfb35ecd6160bd5bdb6af40be8c5c"
+  },
+  "semantic_checklist": [
+    "All fixed imports, definitions, constructors, binders, and theorem statements are unchanged; both required theorems are present.",
+    "Step is described as raw and unguarded; no protocol preservation, suffix, liveness, or agreement claim is inferred from it.",
+    "All static laws are explicit StaticProtocol fields; the empty history does not manufacture topology, order, era monotonicity, or nonempty quorums.",
+    "default only totalizes Paxos.value and establishes no proposal, vote value, choice, or agreement claim.",
+    "emptyHistory_inv constructs the existing Paxos.Inv; false message predicates discharge report, proposal, acceptance, and choice clauses.",
+    "No sorry, admit, native_decide, new axiom, or added premise appears; both theorem axiom audits contain no sorryAx.",
+    "Reachability.acceptorView_reports and all milestone-1 statements remain unchanged."
+  ],
+  "integration_criteria": [
+    "A human reviews both theorem statements and every semantic-checklist item; automated fidelity of the intended theorem alone is insufficient.",
+    "The selected source is placed in a new module such as lean/UPaxos/GlobalFrame.lean and imported by lean/PaxosMembership.lean; lean/UPaxos/Reachability.lean is not rewritten or weakened.",
+    "lake build, lake env lean Audit.lean, and Acceptor.delayed_ballot_regression pass.",
+    "REACHABILITY.md changes milestone status only after integration and keeps promise guards, transition preservation, epoch updates, reachable-history induction, and acceptor-trace composition open."
+  ],
+  "scope_exclusions": [
+    "Protocol transition guards and invariant preservation",
+    "Multi-promise suffix representation",
+    "Quorum collection and greatest forced-value selection",
+    "Epoch and configuration sequence extension",
+    "Reachable-history induction",
+    "Acceptor-trace composition",
+    "Liveness",
+    "Weighted majorities",
+    "Learning or other protocol extensions"
+  ]
+}
