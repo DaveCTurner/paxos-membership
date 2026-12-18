@@ -97,7 +97,7 @@ class HttpTransport:
         self,
         config: EndpointConfig,
         *,
-        timeout: float = 30,
+        timeout: float = 1800,
         opener: Callable[[Request, float], Any] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:

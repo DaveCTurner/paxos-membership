@@ -30,7 +30,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     live.add_argument("--candidate-index", type=int)
     live.add_argument("--temperature", type=float)
     live.add_argument("--reasoning-effort", choices=("none", "low", "medium", "high"))
-    live.add_argument("--timeout", type=float, default=30, help="seconds to wait for each model response")
+    live.add_argument("--timeout", type=float, default=1800, help="seconds to wait for each model response")
     args = parser.parse_args(argv)
     try:
         if args.command == "live":
