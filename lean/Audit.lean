@@ -25,3 +25,13 @@ import PaxosMembership
 #print axioms Reachability.choice_inv
 #print axioms Reachability.reachable_inv
 #print axioms Reachability.reachable_agreement
+#print axioms Reachability.pFreePromise_inv
+#print axioms Reachability.pBoundPromise_inv
+#print axioms Reachability.pProposal_inv
+#print axioms Reachability.pAcceptance_inv
+#print axioms Reachability.pChoice_inv
+#print axioms Reachability.pempty_inv
+#print axioms Reachability.preachable_inv
+#print axioms Reachability.preachable_agreement
+#print axioms AcceptorTrace.reports
+#print axioms AcceptorTrace.project_inv

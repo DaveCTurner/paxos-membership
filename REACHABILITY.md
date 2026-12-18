@@ -588,3 +588,51 @@ A concrete reachability witness is preserved at
 promise → proposal chain with a guarded acceptance and proves the final
 history satisfies `Inv` and contains the new `accepted` fact. Its audit has no
 `sorryAx`.
+
+## Selected sixth milestone: choice transition
+
+**Status: proved and integrated.** `Reachability.choice_inv` is proved in
+`lean/UPaxos/PromiseTransitions.lean`, imported by `lean/PaxosMembership.lean`,
+and audited in `lean/Audit.lean` with `[propext, Classical.choice, Quot.sound]`
+and no `sorryAx`. The guards are Turner's phase-II quorum certificate (a QII
+quorum of the slot's epoch whose members accepted the chosen ballot) and the
+epoch side condition `slot i ≤ ballot b + 1`. The static epochs/topology
+framing covers the append-only epoch/configuration obligations, since epochs
+are a static protocol parameter in this model.
+
+## Selected seventh milestone: reachable-history induction
+
+**Status: proved and integrated at both levels.**
+
+Paxos level (`lean/UPaxos/ReachableHistory.lean`): `Reachability.GStep` is the
+inductive guarded one-step relation whose six constructors carry exactly the
+guards of the five transition theorems (multi-promise is the static-field
+no-op `multi_noop_inv`); `Reachability.Reachable` is its inductive closure
+from `emptyHistory`; `reachable_inv` proves every reachable history satisfies
+`Paxos.Inv` and uses the fixed protocol's static fields, and
+`reachable_agreement` derives per-instance agreement with no history
+premises at the top level. Witness: `proof-runs/reachability-006-witness.lean`
+(empty → free promise → proposal → acceptance → choice).
+
+Pipeline level (`lean/UPaxos/PipelineTransitions.lean`): the five core-event
+pipeline transitions `pFreePromise_inv`, `pBoundPromise_inv`, `pProposal_inv`,
+`pAcceptance_inv`, `pChoice_inv` preserve `Pipeline.Inv` with their guards
+stated against `Pipeline.expanded` promises — so suffix promises count as
+phase-I quorum replies, which is the pipelining mechanism — and the
+promise events additionally require the active instance `i ≤ known`.
+`Reachability.PGStep`/`PReachable` close the induction under
+`Reachability.EraMono` (monotone instance epochs, a static protocol premise):
+`preachable_inv` and `preachable_agreement` hold for every reachable
+pipeline. Witness: `proof-runs/reachability-007-witness.lean` — a chain whose
+proposal quorum cites the suffix promise and whose final pipeline expands the
+suffix promise to instance 5 via `Pipeline.suffix_unbounded`.
+
+## Separate acceptor-trace connection (part 1)
+
+`lean/UPaxos/AcceptorTrace.lean` projects one acceptor trace into the global
+predicates (`project`, defeq to `Reachability.acceptorView`) and proves the
+exact `CoreInv.free`/`CoreInv.previous` report clauses from
+`Acceptor.trace_sound` (`AcceptorTrace.reports`, audit
+`[propext, Quot.sound]`). The remaining milestone-8 work is the
+multi-acceptor overlay: merging several traces' facts into one global
+history with quorum/proposal/choice alignment.
