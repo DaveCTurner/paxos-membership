@@ -1,0 +1,48 @@
+{
+  "task_id": "reachability-003",
+  "intended_theorem": "Reachability.boundPromise_inv",
+  "initial_prompt": "Prove all three fixed theorems `Reachability.multiPromise_inv`, `Reachability.freePromise_inv`, and `Reachability.boundPromise_inv` below. Return one complete Lean source file in a single fenced `lean` block. Preserve every import, definition, theorem name, binder, guard premise, and conclusion exactly. Helper lemmas are allowed only if all three fixed statements remain unchanged. Do not modify repository files. Do not use sorry, admit, native_decide, new axioms, additional assumptions, or unbound placeholders. Construct `Pipeline.Inv` directly for each updated pipeline. Old facts are preserved by the update definitions; new free and bound reports must use their explicit guards. For the multi-promise, prove both the new suffix era bound and the no-lower-acceptance clause at every later instance. This is promise-transition preservation only, not proposal, acceptance, choice, reachable-history induction, or acceptor-trace composition.",
+  "retry_budget": 11,
+  "response_budget": 12,
+  "max_tokens": 32768,
+  "context_window": 65536,
+  "context_budget": 0.8,
+  "project_root": "../lean",
+  "fixed_source": "import UPaxos.Pipeline\n\nnamespace Reachability\n\nvariable {A B V : Type}\n\n/-- Add one suffix promise without changing the core history. -/\ndef addMultiPromise (H : Pipeline A B V) (i : Nat) (a : A) (b : B) : Pipeline A B V where\n  core := H.core\n  known := H.known\n  suffix := fun j x c => H.suffix j x c ∨ (j = i ∧ x = a ∧ c = b)\n\n/-- Add one guarded free promise to the core history. -/\ndef addFreePromise (H : Pipeline A B V) (i : Nat) (a : A) (b : B) : Pipeline A B V where\n  core := { H.core with\n    promisedFree := fun j x c => H.core.promisedFree j x c ∨ (j = i ∧ x = a ∧ c = b) }\n  known := H.known\n  suffix := H.suffix\n\n/-- Add one guarded bound promise to the core history. -/\ndef addBoundPromise (H : Pipeline A B V) (i : Nat) (a : A) (b c : B) : Pipeline A B V where\n  core := { H.core with\n    promisedPrev := fun j x d k => H.core.promisedPrev j x d k ∨ (j = i ∧ x = a ∧ d = b ∧ k = c) }\n  known := H.known\n  suffix := H.suffix\n\n/-- A multi-promise preserves the pipeline invariant and establishes the new\nsuffix era bound and all later no-lower-acceptance obligations. -/\ntheorem multiPromise_inv {H : Pipeline A B V} (h : H.Inv)\n    (i : Nat) (a : A) (b : B)\n    (noAccept : ∀ j c, i ≤ j → ¬ H.core.accepted j a c)\n    (era : H.core.epochs.ballot b ≤ H.core.epochs.slot i) :\n    (addMultiPromise H i a b).Inv\n\n/-- A free promise preserves the pipeline invariant. The guard excludes every\nacceptance by the fixed acceptor at the promised instance. -/\ntheorem freePromise_inv {H : Pipeline A B V} (h : H.Inv)\n    (i : Nat) (a : A) (b : B)\n    (noAccept : ∀ c, ¬ H.core.accepted i a c)\n    (era : H.core.epochs.ballot b ≤ H.core.epochs.slot i) :\n    (addFreePromise H i a b).Inv\n\n/-- A bound promise preserves the pipeline invariant. The reported ballot is\naccepted, greatest at that acceptor and instance, and strictly below the promise. -/\ntheorem boundPromise_inv {H : Pipeline A B V} (h : H.Inv)\n    (i : Nat) (a : A) (b c : B)\n    (accepted : H.core.accepted i a c)\n    (greatest : ∀ d, H.core.accepted i a d → d = c ∨ H.core.lt d c)\n    (lower : H.core.lt c b)\n    (era : H.core.epochs.ballot b ≤ H.core.epochs.slot i) :\n    (addBoundPromise H i a b c).Inv\n",
+  "source_references": {
+    "lean_types": [
+      "lean/UPaxos/Paxos.lean:4-13,30-63",
+      "lean/UPaxos/Pipeline.lean:3-43",
+      "lean/UPaxos/GlobalFrame.lean:71-148"
+    ],
+    "turner": [
+      "isabelle/Invariants.thy:141-184",
+      "isabelle/Invariants.thy:188-224",
+      "isabelle/Invariants.thy:226-300",
+      "isabelle/Invariants.thy:883-918"
+    ]
+  },
+  "semantic_checklist": [
+    "All fixed imports, update definitions, theorem signatures, guards, and conclusions are unchanged; all three theorems are present.",
+    "Multi-promise changes only Pipeline.suffix, leaves core and known unchanged, and proves the new suffix era bound plus no lower acceptance at every later instance.",
+    "Free-promise adds exactly the fixed promisedFree triple and uses the no-acceptance guard for the new report clause.",
+    "Bound-promise adds exactly the fixed promisedPrev quadruple and uses accepted, greatest, and lower to establish ordering, acceptance, and the gap.",
+    "Every old Pipeline.Inv field is preserved by case analysis on old versus newly added facts.",
+    "No proposal, acceptance, choice, liveness, global reachability, or acceptor-trace composition claim is inferred.",
+    "No sorry, admit, native_decide, new axiom, added premise, or unbound placeholder appears; all three candidate axiom audits contain no sorryAx."
+  ],
+  "integration_criteria": [
+    "A human reviews all three statements and every semantic-checklist item; automated fidelity of one intended theorem is insufficient.",
+    "The selected source is placed in a new production module without rewriting prior milestones.",
+    "lake build, lake env lean Audit.lean, and Acceptor.delayed_ballot_regression pass.",
+    "All three theorems are added to the axiom audit and none contains sorryAx."
+  ],
+  "scope_exclusions": [
+    "Proposal transition",
+    "Acceptance transition",
+    "Choice transition",
+    "Reachable-history induction",
+    "Acceptor-trace composition",
+    "Liveness"
+  ]
+}
