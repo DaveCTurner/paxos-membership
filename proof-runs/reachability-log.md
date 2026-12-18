@@ -24,6 +24,7 @@ each run. Tickets under epic 1170 name each run.
 | `13d9f2dc8b3a` / `cfffd14e124e` / `687a4e529861` | reachability-001e | 1 | Transport stops while wiring reasoning effort; see below | `.tmp/reachability-001e-live-aligned/` | 1186 |
 | `4d62346da439` | reachability-001e | 3 | Stop: first error fixed by the retry, second `rcases` error repeated | `.tmp/reachability-001e-live-shellloop/` | 1186 |
 | `fb83ee632717` | reachability-002 | 6 | Stop: invariant/framing proof-design failures, then malformed multi-block responses | `.tmp/reachability-002-live-none/` | 1190 |
+| `ff48415a57d3` | reachability-002a | 12 | Stop: full `1.0 / high` experiment exhausted budget without compiling | `.tmp/reachability-002a-1.0-high-exp1/` | 1190 |
 
 Run `607218e14b9d` produced the first compiling candidate: one request,
 21,448 completion tokens of which 20,755 were reasoning, 103.1 seconds, with
@@ -85,5 +86,8 @@ as the fixed milestone specifies.
 
 Milestone 2 is specified but not proved. The full task made six unsuccessful
 attempts; the empty-history half is now `proof-tasks/reachability-002a.json`
-with a 12-request budget. Its first full `1.0 / high` experiment is in flight.
-Global transition preservation and acceptor-trace composition remain unproved.
+with a 12-request budget. Its first full `1.0 / high` experiment
+(`ff48415a57d3`) exhausted all 12 requests without compiling and stopped on
+budget. PID 65517 is no longer running. No further experiments were started
+after the user's handoff decision. Global transition preservation and
+acceptor-trace composition remain unproved.

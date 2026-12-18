@@ -18,9 +18,9 @@ The harness is committed under `src/leanstral_harness/`: offline core `cbe3486`,
 
 The first reachability milestone is proved and integrated. The candidate from run `607218e14b9d` is in `lean/UPaxos/Reachability.lean`, imported by `lean/PaxosMembership.lean`, and audited in `lean/Audit.lean`. Statement fidelity is verified, structural checks are clean, and the axiom audit is `[propext, Quot.sound]` with no `sorryAx`. The full Lake build passes 479 jobs, the delayed-ballot regression remains intact, and the harness/replay gates pass 78/48 tests.
 
-Milestone 2 is specified but not proved. The full task `reachability-002.json` made six attempts without compiling (`fb83ee632717`), so it was split. The empty-history half is `reachability-002a.json` with a 12-request budget; its first full `1.0 / high` experiment is running. The remaining proof work is ticketed: 1191 global framing, 1192 promise transitions, 1193 proposal, 1194 acceptance, 1195 choice/epoch updates, 1196 reachable-history induction, and 1197 acceptor-trace composition. Epic 1170 cannot complete until those milestones are proved and integrated.
+Milestone 2 is specified but not proved. The full task `reachability-002.json` made six attempts without compiling (`fb83ee632717`), so it was split. The empty-history half is `reachability-002a.json` with a 12-request budget; its first full `1.0 / high` experiment (`ff48415a57d3`) finished all 12 requests without compiling and stopped on budget. The remaining proof work is ticketed: 1191 global framing, 1192 promise transitions, 1193 proposal, 1194 acceptance, 1195 choice/epoch updates, 1196 reachable-history induction, and 1197 acceptor-trace composition. Epic 1170 cannot complete until those milestones are proved and integrated.
 
-Handoff decision: let only the currently running 1190 `1.0 / high` experiment finish. Start no further experiments or tickets afterward. The Python process PID is 65517; another agent can verify termination with `ps -p 65517` or `kill -0 65517`.
+Handoff decision: the current 1190 `1.0 / high` experiment has finished. PID 65517 is no longer running. No further experiments or tickets were started afterward. Another agent can verify termination with `ps -p 65517` or `kill -0 65517`.
 
 Serving alignment against the published model card (`mistralai/Leanstral-1.5-119B-A6B`, 256k context, temperature 1.0, reasoning effort `none` or `high`): the harness sends temperature 1.0 and `reasoning_effort`, reads the separate `reasoning` channel, caps requests at 80% of the window, and waits up to 30 minutes per request. The tracked pod was recreated at the user's direction with `--max-model-len 65536` (`b660cf7`); run `607218e14b9d` used 21,448 completion tokens, of which 20,755 were reasoning, and compiled in 103.1 seconds.
 
@@ -37,6 +37,19 @@ The tracked pod must be reused as-is; no duplicate pod may be created and the po
 7. Integrate one selected candidate at a time. Integration must preserve existing safety proofs and the delayed-ballot regression, pass the complete Lake build and axiom audit, and update the mathematical account of what is proved and what remains missing.
 8. Repeat the cycle with the next dependency-ordered milestone. Each pass must either strengthen the verified mathematics or add a measured harness capability demonstrated by a real proof task. Merely running an experiment is not completion of a mathematical milestone.
 
+## Proof experiment policy
+
+Proof convergence is tested in whole experiments, not individual requests. An experiment uses the task's full retry/response budget and runs until the candidate compiles or the budget is exhausted; only then does the next experiment start.
+
+Use up to three whole experiments per temperature/reasoning rung, in this order:
+
+1. `1.0 / none` — direct attempt, expected to be cheap and possibly lucky.
+2. `1.0 / high` — Mistral's recommended reasoning mode for complex prompts; at temperature 1.0 repeated experiments are expected to be similar.
+3. `0.9 / none`, then `0.9 / high` — lower temperature introduces stochastic search.
+4. Continue to lower-temperature rungs only while the user authorizes further experiments.
+
+A rung is unsuccessful only after its whole experiments have been reviewed. A compiling candidate still requires structural checks, statement fidelity, and a candidate-specific axiom audit before selection. A negative experiment is evidence, not success. The current handoff decision stops after the already-completed 1190 experiment; no further experiments are authorized.
+
 ## Scheduling and delegation
 
 Use low parallelism: at most two active lanes, normally one harness lane and one proof-planning or proof-execution lane. Never run two tickets that edit the same files concurrently. One delegatee carries exactly one ticket, and the orchestrator reviews the diff, reruns the gate, and commits each green lane before dependent work starts. Delegatees do not commit, branch, create worktrees, or spawn further agents.
@@ -47,4 +60,4 @@ The first real proof attempt has priority over optional harness sophistication. 
 
 ## Stop conditions
 
-Stop a live attempt on structural success pending semantic review, repeated diagnostic fingerprint, exhausted retry or response budget, semantic drift, or endpoint unavailability. Stop a lane on an architectural contradiction, missing mathematical premise, secret exposure risk, unexpected concurrent file overlap, or a requirement to broaden the theorem or model beyond the ticket. Escalation means a precise human/proof-design decision or a new bounded ticket, never silent scope expansion.
+Stop a live attempt on structural success pending semantic review, exhausted retry or response budget, semantic drift, or endpoint unavailability. A repeated diagnostic fingerprint requests a changed proof approach and continues within the remaining budget; it is not an early stop by itself. Stop a lane on an architectural contradiction, missing mathematical premise, secret exposure risk, unexpected concurrent file overlap, or a requirement to broaden the theorem or model beyond the ticket. Escalation means a precise human/proof-design decision or a new bounded ticket, never silent scope expansion.
