@@ -12,6 +12,8 @@ Process, task definitions, mathematical plans, selected proofs, and validation r
 
 ## Current baseline
 
+Harness scope is frozen by user direction: the committed live loop is the tool to be used. Tickets 1173 (replay/tuning extension) and 1178 (decision-model fallback) are cancelled; no further harness machinery will be added.
+
 The harness is committed under `src/leanstral_harness/`: offline core `cbe3486`, live loop `cb143b2`, fixed-source fidelity `a088da4`, coded diagnostics `2af0f3d`, the 80%-of-context request cap `6def55e`, and the shell-session compiler feedback with per-request terminal logging `56b74d8`. The harness gate is 78 tests; the replay-lab gate is 48. The reachability plan is `f45efb4` and the proof tasks are `reachability-001.json` through `reachability-001e.json`. The run log is `proof-runs/reachability-log.md`.
 
 The first reachability milestone has a compiling candidate from run `607218e14b9d`, preserved at `proof-runs/reachability-001e-607218e14b9d.lean`. Statement fidelity is verified, structural checks are clean, and the candidate axiom audit is `[propext, Quot.sound]` with no `sorryAx`. It is awaiting explicit human semantic review and selection under ticket 1179; nothing has been integrated into production. Earlier runs failed on proof design: destructuring `h.bound`, `h_voted`, or `hvoted` as if inductive, or putting a proof where a value belongs in `h_gap`.
