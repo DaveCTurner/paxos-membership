@@ -38,3 +38,5 @@ import PaxosMembership
 #print axioms AcceptorTrace.overlay_reports
 #print axioms AcceptorTrace.overlay_core
 #print axioms AcceptorTrace.overlay_inv
+#print axioms AcceptorTrace.promise_alignment
+#print axioms AcceptorTrace.promise_step_update
