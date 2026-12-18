@@ -1,0 +1,7 @@
+Candidate.lean:5:14: error(lean.applicationMismatch): application type mismatch
+  Nat.succ (List.length xs)
+has type
+  Nat
+but is expected to have type
+  List Nat
+information: the replacement argument must have the same type as the expected projection result

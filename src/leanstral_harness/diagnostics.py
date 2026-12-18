@@ -10,7 +10,7 @@ from typing import Any
 
 _LOCATION = re.compile(
     r"^(?P<file>.+?):(?P<line>\d+):(?:(?P<column>\d+):)?\s*"
-    r"(?P<severity>error|warning|info):\s*(?P<message>.*)$"
+    r"(?P<severity>error|warning|info)(?:\((?P<code>[^)\r\n]+)\))?:\s*(?P<message>.*)$"
 )
 
 
@@ -23,6 +23,7 @@ class Diagnostic:
     message: str
     excerpt: str
     category: str = "other"
+    code: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -33,12 +34,16 @@ class Diagnostic:
             "message": self.message,
             "excerpt": self.excerpt,
             "category": self.category,
+            "code": self.code,
         }
 
 
-def classify_diagnostic(message: str) -> str:
+def classify_diagnostic(message: str, code: str | None = None) -> str:
     """Assign a deterministic category without dropping identifier evidence."""
     lowered = message.lower()
+    normalized_code = (code or "").lower()
+    if normalized_code == "lean.unknownidentifier" or normalized_code.endswith(".unknownidentifier"):
+        return "unknown_identifier"
     if re.search(r"unknown (?:identifier|constant)|unresolved reference|unknown (?:module|namespace)|object file .* of module .* does not exist", lowered):
         return "unknown_identifier"
     if re.search(r"application type mismatch|type mismatch", lowered):
@@ -79,7 +84,8 @@ def parse_diagnostics(output: str, *, source: str | None = None) -> list[Diagnos
                 column=column,
                 message=message,
                 excerpt=excerpt,
-                category=classify_diagnostic(message),
+                category=classify_diagnostic(message, match.group("code")),
+                code=match.group("code"),
             )
         )
     return diagnostics

@@ -182,6 +182,45 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(diagnostic.excerpt, "  bogus")
         self.assertEqual(diagnostic.category, "unknown_identifier")
 
+    def test_parse_exact_observed_coded_unknown_identifier(self) -> None:
+        source = "theorem Reachability.acceptorView_reports (h : Reachability.acceptorView_reports) : True := by"
+        output = "Candidate.lean:1:47: error(lean.unknownIdentifier): Unknown identifier `Reachability.acceptorView_reports`\n"
+        diagnostic = parse_diagnostics(output, source=source)[0]
+        self.assertEqual(diagnostic.severity, "error")
+        self.assertEqual(diagnostic.code, "lean.unknownIdentifier")
+        self.assertEqual(diagnostic.file, "Candidate.lean")
+        self.assertEqual((diagnostic.line, diagnostic.column), (1, 47))
+        self.assertEqual(diagnostic.message, "Unknown identifier `Reachability.acceptorView_reports`")
+        self.assertEqual(diagnostic.excerpt, source)
+        self.assertEqual(diagnostic.category, "unknown_identifier")
+
+    def test_parse_coded_warning_and_info(self) -> None:
+        diagnostics = parse_diagnostics(
+            "X.lean:2:3: warning(lean.unusedVariable): unused variable `x`\n"
+            "X.lean:4:5: info(lean.tacticInfo): tactic information\n"
+        )
+        self.assertEqual([item.code for item in diagnostics], ["lean.unusedVariable", "lean.tacticInfo"])
+        self.assertEqual([item.severity for item in diagnostics], ["warning", "info"])
+
+    def test_coded_multiline_diagnostic_preserves_message_and_excerpt(self) -> None:
+        fixture = Path(__file__).with_name("fixtures") / "coded_application_type_mismatch.txt"
+        source = "\n" * 4 + "  Nat.succ (List.length xs)\n"
+        diagnostic = parse_diagnostics(fixture.read_text(), source=source)[0]
+        self.assertEqual(diagnostic.code, "lean.applicationMismatch")
+        self.assertEqual(diagnostic.message, "application type mismatch")
+        self.assertEqual(diagnostic.category, "application_type_mismatch")
+        self.assertEqual(diagnostic.excerpt, "  Nat.succ (List.length xs)")
+
+    def test_coded_and_plain_forms_have_same_fingerprint(self) -> None:
+        source = "  bogus\n"
+        coded = parse_diagnostics("X.lean:1:2: error(lean.unknownIdentifier): unknown identifier 'bogus'\n", source=source)[0]
+        plain = parse_diagnostics("X.lean:9:4: error: unknown identifier 'bogus'\n", source=source)[0]
+        self.assertEqual(fingerprint_diagnostic(coded), fingerprint_diagnostic(plain))
+
+    def test_code_classifies_unknown_identifier_without_message_keyword(self) -> None:
+        diagnostic = parse_diagnostics("X.lean:1:0: error(lean.unknownIdentifier): `bogus` was not found\n")[0]
+        self.assertEqual(diagnostic.category, "unknown_identifier")
+
     def test_parse_without_column_and_fallback_excerpt(self) -> None:
         output = "Foo.lean:8: warning: declaration uses 'sorry'\n  theorem x := sorry\n"
         diagnostic = parse_diagnostics(output)[0]
@@ -345,6 +384,23 @@ class PersistenceTests(ScratchTest):
         json_path, _ = save_attempt(attempt, self.root / "attempts")
         restored = Attempt.from_dict(json.loads(json_path.read_text(encoding="utf-8")))
         self.assertEqual(restored.to_dict(), attempt.to_dict())
+
+    def test_diagnostic_code_json_round_trip(self) -> None:
+        attempt = self.attempt()
+        value = attempt.to_dict()
+        value["compiler"]["diagnostics"] = [Diagnostic(
+            "error", "Candidate.lean", 1, 47,
+            "Unknown identifier `Reachability.acceptorView_reports`", "theorem x",
+            "unknown_identifier", "lean.unknownIdentifier",
+        ).to_dict()]
+        restored = Attempt.from_dict(value)
+        json_path, _ = save_attempt(restored, self.root / "coded-attempt")
+        reloaded = Attempt.from_dict(json.loads(json_path.read_text()))
+        self.assertEqual(reloaded.compiler.diagnostics[0].code, "lean.unknownIdentifier")
+        self.assertEqual(reloaded.to_dict(), restored.to_dict())
+        legacy = dict(value["compiler"]["diagnostics"][0])
+        del legacy["code"]
+        self.assertIsNone(Diagnostic(**legacy).code)
 
     def test_unsafe_attempt_id_cannot_escape_output_directory(self) -> None:
         with self.assertRaises(ValueError):

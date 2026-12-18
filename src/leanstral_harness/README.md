@@ -30,8 +30,11 @@ error messages.
 `lean`, `lean4`, and unlabelled fenced blocks are extracted in source order and
 are never concatenated. Multiple blocks are a routing failure; the operator may
 select a block by index with `--candidate-index`. Structural checks reject
-`sorry`, `admit`, `native_decide`, and axiom declarations. A later axiom audit
-must also be free of `sorryAx`.
+`sorry`, `admit`, `native_decide`, and axiom declarations. Compiler diagnostics
+retain Lean's optional diagnostic code for both plain and coded severity forms
+such as `error(lean.unknownIdentifier):`; codes do not alter fingerprints when
+the severity, category, identifiers, and message otherwise match. A later axiom
+audit must also be free of `sorryAx`.
 
 Retries are bounded by the task's retry and response budgets. A targeted retry
 contains the fixed source, the exact failing candidate and compiler output, and
