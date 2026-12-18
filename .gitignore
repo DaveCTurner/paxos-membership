@@ -20,7 +20,8 @@ test.fig
 
 # Lean and Lake proof build products
 lean/.lake/
-.tmp/
+.tmp/*
+!.tmp/keep
 
 # Secrets — never commit
 .env
