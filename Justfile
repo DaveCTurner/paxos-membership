@@ -9,13 +9,20 @@ image := "vllm/vllm-openai:v0.32.0"
 gpu := "NVIDIA H200"
 model := "mistralai/Leanstral-1.5-119B-A6B"
 
-# Show the RunPod account, tracked pod, and account running pods.
+# Show the RunPod account, live tracked pod, and account running pods.
 runpod-status:
-    @echo "== RunPod control plane =="
+    #!/bin/zsh
+    set -euo pipefail
+    echo "== RunPod control plane =="
     {{ ctl }} user
-    @echo "== tracked pod =="
-    @if [ -f {{ state }} ]; then jq . {{ state }}; else echo "none"; fi
-    @echo "== account running pods =="
+    echo "== tracked pod =="
+    if [ -f {{ state }} ]; then
+      pod_id=$(jq -r .id {{ state }})
+      {{ ctl }} pod get "$pod_id" | jq '{id:.id, name:.name, runtimeStatus:.runtimeStatus, runtimeStatusReason:.runtimeStatusReason, desiredStatus:.desiredStatus, image:.imageName, costPerHr:.costPerHr, proxy_url:("https://\(.id)-8000.proxy.runpod.net")}'
+    else
+      echo "none"
+    fi
+    echo "== account running pods =="
     {{ ctl }} pod list
 
 # Start the existing tracked pod. This never creates a second pod.

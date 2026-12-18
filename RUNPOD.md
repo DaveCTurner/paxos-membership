@@ -66,6 +66,10 @@ RunPod reports a pod `running` before vLLM has loaded the model. Use
 `just runpod-wait` after `just runpod-up`; it polls `/v1/models` with the local
 bearer key and exits only after the expected model id appears.
 
+`runpod-status` queries the tracked pod directly. RunPod's account-wide
+`pod list` response can lag behind the pod's live state; use the tracked live
+status and `/v1/models` readiness check as the authoritative signals.
+
 Stopping releases the GPU and ends compute billing. The stopped pod still has
 its container-disk configuration recorded, but RunPod may not be able to resume
 it if that exact host becomes unavailable. `just runpod-up` resumes the tracked
