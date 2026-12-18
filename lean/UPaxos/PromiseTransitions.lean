@@ -427,4 +427,90 @@ theorem acceptance_inv {S : StaticProtocol A B V} {P : Paxos A B V}
     simpa only [hfreeQ, hprevQ, hepochsQ, ← hepochs] using
       hP.promisedTopology j x d hp
 
+/-- A choice event preserves the invariant when a phase-II quorum of the
+slot's epoch has accepted the ballot and the slot's epoch is at most one
+above the ballot's era. -/
+theorem choice_inv {S : StaticProtocol A B V} {P : Paxos A B V}
+    (hP : P.Inv)
+    (aligned : P.lt = S.order.lt ∧ P.topology = S.topology ∧ P.epochs = S.epochs)
+    {q : A → Prop} {i : Nat} {b : B}
+    (quorum : S.topology.QII (S.epochs.slot i) q)
+    (votes : ∀ x, q x → P.accepted i x b)
+    (epoch : S.epochs.slot i ≤ S.epochs.ballot b + 1) :
+    (update S P (.choice i b)).Inv := by
+  rcases aligned with ⟨hlt, htopology, hepochs⟩
+  have horder := hP.core.order
+  have hmono := hP.core.ballotEraMono
+  have hfree := hP.core.free
+  have hprevious := hP.core.previous
+  have hproposal := hP.core.proposal
+  have hacceptance := hP.core.acceptance
+  have hchoiceEpoch := hP.core.choiceEpoch
+  have hchoice := hP.core.choice
+  rw [hlt] at horder
+  rw [hlt, hepochs] at hmono
+  rw [htopology, hepochs] at hproposal
+  rw [hepochs] at hchoiceEpoch
+  rw [htopology, hepochs] at hchoice
+  have hfreeQ : (update S P (.choice i b)).promisedFree = P.promisedFree := rfl
+  have hprevQ : (update S P (.choice i b)).promisedPrev = P.promisedPrev := rfl
+  have hacceptedQ : (update S P (.choice i b)).accepted = P.accepted := rfl
+  have hproposedQ : (update S P (.choice i b)).proposed = P.proposed := rfl
+  have hchosenQ : (update S P (.choice i b)).chosen =
+      (fun j c => P.chosen j c ∨ (j = i ∧ c = b)) := rfl
+  have hvalueQ : (update S P (.choice i b)).value = P.value := rfl
+  have hltQ : (update S P (.choice i b)).lt = S.order.lt := rfl
+  have hepochsQ : (update S P (.choice i b)).epochs = S.epochs := rfl
+  have htopologyQ : (update S P (.choice i b)).topology = S.topology := rfl
+  refine ⟨?_, ?_⟩
+  · refine {
+      order := by simpa only [hltQ] using horder
+      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
+      free := ?_
+      previous := ?_
+      proposal := by
+        intro j d hprop
+        simpa only [hproposedQ, hfreeQ, hprevQ, htopologyQ, hepochsQ, hvalueQ, hlt, hltQ] using
+          hproposal j d hprop
+      acceptance := by
+        intro j x d hacc
+        simpa only [hacceptedQ, hproposedQ] using hacceptance j x d hacc
+      choiceEpoch := by
+        intro j c hchosen
+        simp only [hchosenQ] at hchosen
+        rcases hchosen with hchosen | ⟨hji, hcb⟩
+        · simpa only [hepochsQ] using hchoiceEpoch j c hchosen
+        · rw [hji, hcb]
+          simpa only [hepochsQ] using epoch
+      choice := by
+        intro j c hchosen
+        simp only [hchosenQ] at hchosen
+        rcases hchosen with hchosen | ⟨hji, hcb⟩
+        · obtain ⟨q', hq', hacc⟩ := hchoice j c hchosen
+          refine ⟨q', by simpa only [htopologyQ, hepochsQ] using hq', ?_⟩
+          intro x hx
+          simp only [hacceptedQ]
+          exact hacc x hx
+        · rw [hji, hcb]
+          refine ⟨q, by simpa only [htopologyQ, hepochsQ] using quorum, ?_⟩
+          intro x hx
+          simp only [hacceptedQ]
+          exact votes x hx
+      nonemptyI := by simpa only [htopologyQ, ← htopology] using hP.core.nonemptyI
+      nonemptyII := by simpa only [htopologyQ, ← htopology] using hP.core.nonemptyII
+    }
+    · intro j x d c hp hltc hacc
+      simp only [hfreeQ, hacceptedQ, hltQ] at hp hltc hacc ⊢
+      rw [← hlt] at hltc
+      exact hfree j x d c hp hltc hacc
+    · intro j x d k hp
+      simp only [hprevQ, hacceptedQ, hltQ] at hp ⊢
+      have old := hprevious j x d k hp
+      refine ⟨by simpa only [hlt] using old.1, old.2.1, ?_⟩
+      intro e hce heb hacc
+      exact old.2.2 e (by simpa only [hlt] using hce) (by simpa only [hlt] using heb) hacc
+  · intro j x d hp
+    simpa only [hfreeQ, hprevQ, hepochsQ, ← hepochs] using
+      hP.promisedTopology j x d hp
+
 end Reachability
