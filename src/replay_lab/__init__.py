@@ -1,4 +1,12 @@
-"""Shared helpers for the offline replay harness."""
+"""Shared read-only helpers for the offline proof-session replay lab.
+
+This package is the local foundation of the Leanstral RunPod harness.  It keeps
+the small, non-domain operations in one place: repository discovery, JSON and
+JSONL loading, command execution, and shared parsing utilities.  Nothing here
+changes source files, rollouts, Git state, or remote infrastructure.  The
+higher-level modules compose these helpers to reconstruct and replay historical
+proof-engineering sessions safely.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,11 @@
-"""Human-readable wargame reports for offline replay results."""
+"""Render per-attempt and aggregate wargame reports.
+
+Reports separate four evidence layers: what the rollout says, what local
+artifacts prove, what the router proposes, and what actually happened.  This is
+prior art for tuning proof-assistant routing with evidence rather than
+impressions: diagnostic classes, retry outcomes, token use, and disagreements
+are visible without publishing private reasoning.
+"""
 
 from __future__ import annotations
 

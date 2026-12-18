@@ -1,4 +1,11 @@
-"""Deterministic, offline routing for extracted Lean proof attempts."""
+"""Classify proof attempts and compiler diagnostics deterministically.
+
+This is the offline routing prior art.  It rejects forbidden placeholders,
+recognizes common Lean diagnostic classes, records diagnostic fingerprints, and
+chooses a next action such as a targeted retry, mechanical repair, semantic
+review, or escalation.  It is deliberately local and deterministic so that
+replay results can be reproduced without calling Leanstral or RunPod.
+"""
 
 from __future__ import annotations
 

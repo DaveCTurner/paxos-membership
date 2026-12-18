@@ -1,4 +1,11 @@
-"""Command-line entry point for the offline replay harness."""
+"""Dispatch the replay-lab subcommands without coupling the modules together.
+
+Each command maps to one module with its own argparse interface.  This keeps the
+harness composable: inventory, extraction, compilation, routing, replay,
+reporting, and historical acceptance can be used separately or in a pipeline.
+The dispatcher is intentionally thin so that adding a new offline experiment
+does not require changing the core evidence model.
+"""
 
 from __future__ import annotations
 

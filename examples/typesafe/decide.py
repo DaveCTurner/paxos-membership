@@ -3,10 +3,16 @@
 # requires-python = ">=3.13"
 # dependencies = ["httpx==0.28.1"]
 # ///
-"""TypeSafe Jev 1.14 decision example.
+"""TypeSafe Jev 1.14 typed decision example.
 
-Asks a yes/no, a multiple-choice, and a rubric-score question in one request.
-Decision models return typed probabilities, not generated text.
+This is prior art for the cheapest routing layer around a proof assistant. It
+submits plain text and asks a yes/no, choice, and rubric-score question in one
+request. The response is typed and deterministic: probabilities, a selected
+choice, confidence, and a scored rubric. A harness could use such results to
+select diagnostics for mechanical repair or decide when a task needs the larger
+Leanstral model, but the local Lean compiler remains the authority on proof
+validity. The uv shebang and PEP 723 metadata create an isolated Python 3.13
+environment with pinned httpx.
 """
 
 import argparse
@@ -95,3 +101,16 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+"""TypeSafe Jev 1.14 typed decision example.
+
+This is prior art for the cheapest routing layer around a proof assistant.  It
+submits plain text and asks a yes/no, choice, and rubric-score question in one
+request.  The response is typed and deterministic: probabilities, a selected
+choice, confidence, and a scored rubric.  A harness could use such results to
+select diagnostics for mechanical repair or decide when a task needs the larger
+Leanstral model, but the local Lean compiler remains the authority on proof
+validity.  The uv shebang and PEP 723 metadata create an isolated Python 3.13
+environment with pinned ``httpx``.
+"""

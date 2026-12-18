@@ -1,4 +1,11 @@
-"""Evaluate extracted Lean attempts against the offline decision router."""
+"""Evaluate the deterministic router against historical proof attempts.
+
+This is the wargame layer: for each reconstructed attempt, compare what the
+rollout and local artifacts prove, what the router would do, and what actually
+happened.  Optional recompilation refreshes compiler evidence while keeping
+rollouts and production sources read-only.  Unknown history remains ``unknown``
+rather than being inferred.
+"""
 
 from __future__ import annotations
 

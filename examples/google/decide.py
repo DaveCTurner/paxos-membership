@@ -5,9 +5,13 @@
 # ///
 """Google Gemini Decision 2 multimodal example.
 
-Sends text and an image as chat-style parts in `state`, then asks a yes/no and a
-multiple-choice question. Gemini Decision also accepts audio, video, and PDF
-parts (`input_audio`, `video_url`, `file`).
+This is prior art for routing decisions over richer state. The request sends
+text and an image in one shared state and asks a yes/no predicate plus a typed
+multiple-choice question. The model returns probabilities and confidence, not
+generated Lean or prose. In a proof-assistant harness this shape can classify
+screenshots, goal states, or other evidence before choosing a retry strategy.
+The uv shebang and PEP 723 metadata keep the example isolated with pinned
+httpx under Python 3.13.
 """
 
 import argparse
@@ -95,3 +99,15 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+"""Google Gemini Decision 2 multimodal example.
+
+This is prior art for routing decisions over richer state.  The request sends
+text and an image in one shared state and asks a yes/no predicate plus a typed
+multiple-choice question.  The model returns probabilities and confidence, not
+generated Lean or prose.  In a proof-assistant harness this shape can classify
+screenshots, goal states, or other evidence before choosing a retry strategy.
+The uv shebang and PEP 723 metadata keep the example isolated with pinned
+``httpx`` under Python 3.13.
+"""

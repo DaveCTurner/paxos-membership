@@ -1,4 +1,11 @@
-"""Stream Codex JSONL rollouts into a stable, redaction-aware event schema."""
+"""Normalize Codex rollout JSONL into a stable event schema.
+
+This is prior art for replaying raw sessions without trusting assistant prose.
+It preserves the raw event, assigns a normalized kind, extracts user text,
+assistant text, tool calls, and tool output, and redacts private reasoning by
+default.  The result is the evidence layer from which model attempts and
+compiler feedback are reconstructed.
+"""
 
 from __future__ import annotations
 

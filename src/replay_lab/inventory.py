@@ -1,4 +1,10 @@
-"""Inventory Codex sessions reported by total-recall."""
+"""Inventory Codex sessions through Total Recall.
+
+This is prior art for finding candidate Leanstral sessions before extracting
+proof attempts.  It reports session identity, model, event counts, compaction,
+size, and rollout path, and supports filters for session id, date, cwd, and
+minimum size.  The command is read-only; it never edits a rollout.
+"""
 
 from __future__ import annotations
 

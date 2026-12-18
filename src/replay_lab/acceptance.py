@@ -1,4 +1,12 @@
-"""Acceptance gate for the historical Leanstral replay facts."""
+"""Verify the replay harness against known historical Leanstral facts.
+
+This is the regression contract for the prior art.  It checks that extraction
+and routing reproduce specific documented distinctions: a removed transitivity
+field, a misused total-order projection, a hidden ``sorry``, a semantically
+strengthened theorem, and the difference between exact and equivalent compiler
+feedback.  A passing build is not treated as proof unless these historical
+distinctions survive.
+"""
 
 from __future__ import annotations
 

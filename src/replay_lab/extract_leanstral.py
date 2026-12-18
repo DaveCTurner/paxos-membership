@@ -1,9 +1,10 @@
-"""Extract Leanstral model attempts from rollout events and saved artifacts.
+"""Reconstruct Leanstral attempts from rollouts and saved local artifacts.
 
-The rollout is large and contains encrypted reasoning plus base64 browser
-images.  Extraction therefore inspects only tool-call/tool-output events and
-uses the saved ``{request, usage}`` artifacts as the authoritative attempt
-records.
+This is the bridge between a live RunPod proof session and offline replay.  It
+finds the model calls, records prompts, responses, usage, timestamps, and Lean
+blocks, then correlates them with saved request/response/build files.  It also
+records whether compiler diagnostics were actually sent back in a later request,
+instead of assuming that local compilation implies model feedback.
 """
 
 from __future__ import annotations

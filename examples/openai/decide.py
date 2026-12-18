@@ -5,9 +5,13 @@
 # ///
 """OpenAI GPT-6 Luna Decision multimodal example.
 
-Sends text and an image in one shared `state`, then asks whether the screenshot
-shows a real error and scores its severity. Luna accepts text and images only;
-it supports temperature, so repeated calls can return different probabilities.
+This is prior art for the decision side of a Leanstral proof-assistant harness.
+A decision model does not generate Lean. It receives a state, here text plus an
+image, and returns typed probabilities or scores for explicit questions. A live
+harness could use such a result to classify ambiguous evidence, choose a route,
+or decide when to escalate; the Lean compiler still decides formal correctness.
+The uv shebang and PEP 723 metadata keep this example isolated with pinned
+httpx under Python 3.13, independent of the replay lab package.
 """
 
 import argparse
@@ -95,3 +99,17 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+"""OpenAI GPT-6 Luna Decision multimodal example.
+
+This is prior art for the decision side of a Leanstral proof-assistant harness.
+A decision model does not generate Lean.  It receives a state, here text plus an
+image, and returns typed probabilities or scores for explicit questions.  A live
+harness could use such a result to classify ambiguous evidence, choose a route,
+or decide when to escalate; the Lean compiler still decides formal correctness.
+
+The script is standalone by design.  The uv shebang selects Python 3.13 and the
+PEP 723 metadata creates an isolated environment containing only pinned
+``httpx``, so the example does not depend on the replay lab's Python package.
+"""

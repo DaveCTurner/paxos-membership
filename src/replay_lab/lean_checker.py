@@ -1,4 +1,11 @@
-"""Check extracted Lean blocks in isolated temporary files with ``lake env lean``."""
+"""Compile extracted Lean candidates in isolated temporary files.
+
+This is the compiler boundary of the harness.  Leanstral supplies candidates,
+but Lake and Lean are the authority on whether a candidate elaborates.  Checks
+run against an explicit project root with configurable imports and never patch
+production proof files in place.  The result records exit status, diagnostics,
+duration, and the exact temporary source checked.
+"""
 
 from __future__ import annotations
 
