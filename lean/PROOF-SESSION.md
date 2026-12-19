@@ -9,7 +9,7 @@ comparison below records the outcomes that shaped the retained development.
 | Obligation | Outcome |
 | --- | --- |
 | Synod rewrite | The retained proof keeps the well-founded induction without importing a transitivity premise it does not supply. |
-| Quorum-defined choice | Named distinctly; the retained `Votes.agreement` carries values in votes, proves equality of those values, and uses Turner's induction plus the one-value-per-ballot rule. |
+| Quorum-defined choice | Named distinctly; the retained `Votes.agreement` carries values in votes, proves equality of those values, and uses the Synod induction plus the one-value-per-ballot rule. |
 | Acceptor compaction | Rejected; the kernel-checked preservation argument stands. |
 | Three-frown reduction | `chosen_topology` is an explicit protocol invariant; the retained proof uses only the same/adjacent read/write overlaps. |
 | Finite maximum reports | The retained S4 uses the greatest-report witness supplied by finite quorum replies directly. |
@@ -45,9 +45,9 @@ attached to ballots, not equality of the values named by `ChosenIn(v,b)`. The
 current vote-carrying model fixes that. `Votes.agreement` takes two quorums
 whose votes carry `v` and `w`, and concludes `v = w`. Its axiom audit is empty.
 
-The same audit removed an equivalence premise between Turner's success-message
+The same audit removed an equivalence premise between the Isabelle success-message
 predicate and Lamport's quorum choice. The reconfiguration theorem now uses the
-quorum certificate directly and takes `ChoiceTopology`, Turner's epoch side
+quorum certificate directly and takes `ChoiceTopology`, the Isabelle epoch side
 condition for recognising a phase-II choice. This is an explicit premise, not a
 claim that the three overlaps imply the numeric epoch bound.
 

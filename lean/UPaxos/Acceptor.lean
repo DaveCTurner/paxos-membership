@@ -35,7 +35,7 @@ inductive Trace {V : Type} : Acceptor V → History V → Prop where
       Trace s h → accept s b v = some s' →
       Trace s' { h with voted := fun p w => (p = b ∧ w = v) ∨ h.voted p w }
 
-/-- Turner's S2/S3 for a promise at ballot `b`. -/
+/-- The Isabelle S2/S3 invariants for a promise at ballot `b`. -/
 def SafeReport {V : Type} (h : History V) (b : Nat) (last : Option (Nat × V)) : Prop :=
   match last with
   | none => ∀ c v, c < b → ¬ h.voted c v

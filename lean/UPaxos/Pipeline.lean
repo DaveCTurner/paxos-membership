@@ -41,7 +41,7 @@ theorem promise_epoch (h : H.Inv) {i : Nat} {a : A} {b : B}
       (h.eras _ _ (Nat.le_trans (Nat.min_le_left _ _) earlier))
   · exact Nat.le_trans (h.bound i a b c bound) (h.eras _ _ (Nat.min_le_left _ _))
 
-/-- The suffix machinery supplies Turner’s epoch bound instead of assuming it. -/
+/-- The suffix machinery supplies the epoch bound instead of assuming it. -/
 theorem core_inv (h : H.Inv) : H.expanded.Inv :=
   { core := h.core
     promisedTopology := fun _ _ _ promise => promise_epoch h promise }

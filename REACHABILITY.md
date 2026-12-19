@@ -9,7 +9,7 @@ plan closes that reachability gap without adding liveness, a full TLA+
 refinement, weighted-majority results, learning, or other protocol extensions.
 
 The source of truth for the existing proof is the committed `lean/UPaxos/`
-modules. Turner's transition arguments are in `isabelle/Invariants.thy`, with
+modules. The Isabelle transition arguments are in `isabelle/Invariants.thy`, with
 history and topology definitions in `isabelle/Paxos.thy`,
 `isabelle/Synod.thy`, `isabelle/Topology.thy`, and `isabelle/PropNo.thy`.
 Lamport's message steps are in `tla/paxos-made-simple/Paxos.tla`.
@@ -55,9 +55,9 @@ Validation performed for this plan on 2026-12-18:
 - A scratch import of `PaxosMembership` restating and applying
   `Acceptor.delayed_ballot_regression`: compiled successfully.
 
-## Turner transition inventory
+## Isabelle transition inventory
 
-Turner's empty history is `isabelle/Invariants.thy:33-76`. It assumes a nonempty
+The Isabelle empty history is `isabelle/Invariants.thy:33-76`. It assumes a nonempty
 initial epoch and quorum sequence, makes all six message predicates false, and
 chooses the default value when no proposal is chosen.
 
@@ -89,7 +89,7 @@ parameters are distinguished from facts that message transitions must prove.
 | `CoreInv.previous` | `lean/UPaxos/Paxos.lean:39-41` | Bound-promise addition establishes the accepted greatest vote, `c < b`, and the no-intermediate-vote gap; acceptance steps preserve the gap. |
 | `CoreInv.proposal` | `lean/UPaxos/Paxos.lean:42-48` | Proposal addition supplies the phase-I quorum, a free or bound promise from every member, and a greatest bound-report witness whose value is the proposal value. |
 | `CoreInv.acceptance` | `lean/UPaxos/Paxos.lean:49` | Acceptance addition requires `proposed i b`; proposal steps must have established it. |
-| `CoreInv.choiceEpoch` | `lean/UPaxos/Paxos.lean:50` | Choice addition supplies Turner's `epoch i <= ballotEra b + 1` side condition. |
+| `CoreInv.choiceEpoch` | `lean/UPaxos/Paxos.lean:50` | Choice addition supplies the `epoch i <= ballotEra b + 1` side condition. |
 | `CoreInv.choice` | `lean/UPaxos/Paxos.lean:51-52` | Choice addition supplies a phase-II quorum whose members accepted the chosen ballot. |
 | `CoreInv.nonemptyI` / `nonemptyII` | `lean/UPaxos/Paxos.lean:53-54` | Carry nonempty read/write quorums in the topology parameter; all transitions frame that parameter. |
 | `Paxos.Inv.promisedTopology` | `lean/UPaxos/Paxos.lean:59-63` | Each multi-, free-, or bound-promise step supplies `ballotEra b <= slotEra i`. |
@@ -255,7 +255,7 @@ existing propositions are permitted.
 
 This milestone uses the committed Lean types in `lean/UPaxos/Paxos.lean:4-13`,
 `lean/UPaxos/Synod.lean:36-40`, and `lean/UPaxos/Topology.lean:4-18`. The
-corresponding Turner sources are:
+corresponding Isabelle sources are:
 
 - `isabelle/PropNo.thy:5-16`: strict ballot order, well-foundedness,
   transitivity, totality, and derived irreflexivity;
@@ -267,7 +267,7 @@ corresponding Turner sources are:
 - `isabelle/Invariants.thy:883-958`: the exact single-fact additions underlying
   the six global updates.
 
-Turner's empty-history proof assumes a nonempty initial epoch and a quorum
+The Isabelle empty-history proof assumes a nonempty initial epoch and a quorum
 sequence covering that epoch (`Invariants.thy:36-37`). The Lean `Topology`
 instead takes total epoch-indexed quorum functions and nonemptiness as explicit
 parameters. Therefore this milestone does **not** invent sequence lengths or
@@ -288,7 +288,7 @@ suffix-promise obligations remain later work.
 `Event` has six payloads: multi-promise `(i,a,b)`, free promise `(i,a,b)`,
 bound promise `(i,a,b,c)`, proposal `(i,b,v)`, acceptance `(i,a,b)`, and choice
 `(i,b)`. `update S P e` copies the static fields from `S` and otherwise follows
-Turner's single-fact additions:
+The Isabelle single-fact additions:
 
 | Event | Written fields and exact addition |
 | --- | --- |
@@ -487,11 +487,11 @@ No new invariant, no altered `CoreInv`, and no added premise is permitted.
 and audited in `lean/Audit.lean`. Both audits are
 `[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
 
-The free-promise statement follows Turner's guarded addition exactly: the
+The free-promise statement follows the Isabelle guarded addition exactly: the
 acceptor has no acceptance in the slot, and the promise's ballot era is bounded
 by the slot.
 
-The bound-promise statement follows Turner's guarded addition and makes two
+The bound-promise statement follows the Isabelle guarded addition and makes two
 additional global conditions explicit:
 
 - `valueEq : P.value i b = P.value i c`, tying the reported accepted ballot to
@@ -499,7 +499,7 @@ additional global conditions explicit:
 - `promiseMax`, requiring every earlier bound report for the same ballot `b` to
   be at or below `c`.
 
-These guards are necessary for the **global** invariant. Turner's local
+These guards are necessary for the **global** invariant. The Isabelle local
 `greatest` condition bounds only the reporting acceptor's acceptances; it
 cannot bound another acceptor's earlier bound report for the same ballot, and
 `CoreInv.proposal` requires a maximum across the collected quorum reports.
@@ -511,7 +511,7 @@ pipeline-level suffix transition. `Reachability.multiPromise_inv` and
 `Reachability.addMultiPromise` are proved in `lean/UPaxos/PipelineTransitions.lean`,
 imported by `lean/PaxosMembership.lean`, and audited in `lean/Audit.lean`; its
 audit is axiom-free. The theorem carries the corrected active-instance guard
-`i ≤ known` (so the Turner era bound at `slot i` is exactly the
+`i ≤ known` (so the Isabelle era bound at `slot i` is exactly the
 `Pipeline.Inv` bound at `slot (min i known)`) plus the no-acceptance guard
 `∀ j c, i ≤ j → ¬ accepted j a c`, which a counterexample to the bare era
 guard showed was required. The pipelining mechanism is that the suffix promise
@@ -525,7 +525,7 @@ expands to `promisedFree` at every later instance via
 and audited in `lean/Audit.lean`. Its audit is
 `[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
 
-The statement follows Turner's guarded proposal addition:
+The statement follows the Isabelle guarded proposal addition:
 
 - `fresh`: the ballot is not already proposed in that instance;
 - `quorum`: a phase-I quorum from the ballot's epoch has promised the ballot;
@@ -549,7 +549,7 @@ proposal's value.
 and audited in `lean/Audit.lean`. Its audit is
 `[propext, Classical.choice, Quot.sound]` with no `sorryAx`.
 
-The statement follows Turner's guarded acceptance addition:
+The statement follows the Isabelle guarded acceptance addition:
 
 - `proposed`: the accepted ballot is already proposed in that instance;
 - `freeLe`: every free promise by that acceptor in that slot is for the same
@@ -567,7 +567,7 @@ ballot transitivity and irreflexivity.
 **Status: proved and integrated.** `Reachability.choice_inv` is proved in
 `lean/UPaxos/PromiseTransitions.lean`, imported by `lean/PaxosMembership.lean`,
 and audited in `lean/Audit.lean` with `[propext, Classical.choice, Quot.sound]`
-and no `sorryAx`. The guards are Turner's phase-II quorum certificate (a QII
+and no `sorryAx`. The guards are the phase-II quorum certificate (a QII
 quorum of the slot's epoch whose members accepted the chosen ballot) and the
 epoch side condition `slot i ≤ ballot b + 1`. The static epochs/topology
 framing covers the append-only epoch/configuration obligations, since epochs

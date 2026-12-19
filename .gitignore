@@ -25,3 +25,7 @@ lean/.tmp/
 # Secrets and local credentials — never commit
 .env
 .runpod/
+
+# Local tooling caches
+__pycache__/
+*.py[cod]

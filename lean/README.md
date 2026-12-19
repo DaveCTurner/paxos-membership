@@ -1,6 +1,6 @@
 # UPaxos in Lean
 
-This is a Lean 4 proof development for David Turner’s *Unbounded Pipelining in
+This is a Lean 4 proof development for *Unbounded Pipelining in
 Dynamically Reconfigurable Paxos Clusters*. It follows the Isabelle source in
 `isabelle/` and checks the acceptor rule against Lamport’s TLA+ proof in
 `tla/paxos-made-simple/`.
@@ -8,7 +8,7 @@ Dynamically Reconfigurable Paxos Clusters*. It follows the Isabelle source in
 The proof separates the source argument into its actual layers:
 
 - `UPaxos/Synod.lean` proves agreement by well-founded ballot induction from
-  Turner’s six message-history invariants. The greatest bound-report witness is
+  the six Isabelle message-history invariants. The greatest bound-report witness is
   local to one proposal, so no global finite-proposal premise is needed.
 - `UPaxos/Topology.lean` proves the same-era/adjacent-era quorum reduction. It
   uses the three required read/write overlaps and no phase-I/phase-I overlap.
@@ -18,7 +18,7 @@ The proof separates the source argument into its actual layers:
   later instance and derives the proposal-era bound from the promise rules.
 - `UPaxos/QuorumChoice.lean` carries values in votes and uses Lamport’s
   quorum-of-votes definition of choice. Its agreement theorem concludes that
-  the two voted values are equal, using Turner’s induction and the one-value-
+  the two voted values are equal, using the Synod induction and the one-value-
   per-ballot proposal rule. `UPaxos/Reconfiguration.lean` states the epoch
   condition for recognising a vote quorum as a phase-II choice.
 - `UPaxos/Acceptor.lean` proves Lamport’s local register and report invariants

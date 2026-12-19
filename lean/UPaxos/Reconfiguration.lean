@@ -4,7 +4,7 @@ import UPaxos.QuorumChoice
 namespace Reconfiguration
 variable {A B V : Type} (P : Paxos A B V)
 
-/-- Turner’s per-instance history viewed as Lamport’s vote-carrying history. -/
+/-- The per-instance history viewed as Lamport’s vote-carrying history. -/
 def votes (i : Nat) : Votes A B V where
   lt := P.lt
   QI b := P.topology.QI (P.epochs.ballot b)
@@ -15,7 +15,7 @@ def votes (i : Nat) : Votes A B V where
   voted a b v := P.accepted i a b ∧ v = P.value i b
   proposalValue := P.value i
 
-/-- Turner’s `chosen_topology` for a quorum of votes. The quorum is already
+/-- The `chosen_topology` invariant for a quorum of votes. The quorum is already
 Lamport’s mathematical choice; this is the condition for treating it as a
 recognised phase-II success in the reconfigured history. -/
 def ChoiceTopology : Prop := ∀ i b, (votes P i).chosen b →

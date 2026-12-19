@@ -1,7 +1,7 @@
 /-
   Safety for unbounded pipelining in dynamically reconfigurable Paxos.
 
-  This is a faithful adaptation of Turner's Isabelle Synod proof. It takes
+  This is a faithful adaptation of the Isabelle Synod proof. It takes
   the six message-history invariants as hypotheses, proves agreement for an
   arbitrary well-founded strict-total ballot order, and then supplies the
   epoch/quorum interface used by the paper's reconfiguration argument.

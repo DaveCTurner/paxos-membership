@@ -213,7 +213,7 @@ def addMultiPromise (H : Pipeline A B V) (i : Nat) (a : A) (b : B) :
   suffix := fun j x c => H.suffix j x c ∨ (j = i ∧ x = a ∧ c = b)
 
 /-- A suffix multi-promise preserves the pipeline invariant. The promised
-instance is active (`i ≤ known`, so the Turner era guard is exactly the
+instance is active (`i ≤ known`, so the Isabelle era guard is exactly the
 `Pipeline.Inv` bound at `min i known`), and the acceptor has no acceptance at
 any instance from the promised one onward. -/ 
 theorem multiPromise_inv {H : Pipeline A B V} (h : H.Inv)

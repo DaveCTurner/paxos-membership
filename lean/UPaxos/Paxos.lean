@@ -58,7 +58,7 @@ structure CoreInv : Prop where
 
 variable {P}
 
-/-- The epoch bound supplied by Turner’s promise rules. -/
+/-- The epoch bound supplied by the promise rules. -/
 structure Inv : Prop where
   core : P.CoreInv
   promisedTopology : ∀ i a b,
@@ -75,7 +75,7 @@ theorem proposal_choice_overlap (h : P.Inv) {i : Nat} {b c : B}
   have bound := h.promisedTopology i a b (promises a ha)
   exact P.topology.overlap h.core.ballotEraMono bound (CoreInv.choiceEpoch h.core i c chosen) later
 
-/-- Turner reduces every instance to the Synod invariants. -/
+/-- The Isabelle development reduces every instance to the Synod invariants. -/
 theorem atSlot_inv (h : P.Inv) (i : Nat) : (P.atSlot i).Inv where
   s1 := fun _ _ proposed chosen later => proposal_choice_overlap h proposed chosen later
   s2 := h.core.free i

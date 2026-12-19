@@ -1,5 +1,5 @@
 import Mathlib.Data.List.Induction
-/-- The invariant behind Turner’s epoch and configuration sequences:
+/-- The invariant behind the Isabelle epoch and configuration sequences:
 extending the chosen-value prefix can append knowledge, never revise it. -/
 structure AppendOnly (V X : Type) where
   sequence : List V → List X

@@ -1,7 +1,7 @@
 import UPaxos.Synod
 
 /-- A fixed-topology history whose votes carry their values, as in Lamport’s
-TLA+ specification. `proposalValue` is Turner’s value function. -/
+TLA+ specification. `proposalValue` is the Isabelle value function. -/
 structure Votes (A B V : Type) where
   lt : B → B → Prop
   QI : B → QSys A
@@ -22,7 +22,7 @@ def accepted (a : A) (b : B) : Prop := ∃ v, S.voted a b v
 def chosen (b : B) : Prop :=
   ∃ q, S.QII b q ∧ ∀ a, q a → S.accepted a b
 
-/-- The same history in Turner’s ballot-value formulation. -/
+/-- The same history in the Isabelle ballot-value formulation. -/
 def synod : Synod A B V where
   lt := S.lt
   QI := S.QI
@@ -38,7 +38,7 @@ def synod : Synod A B V where
 def chosenByVotes (v : V) (b : B) : Prop :=
   ∃ q, S.QII b q ∧ ∀ a, q a → S.voted a b v
 
-/-- Turner’s promise/proposal invariants, vote provenance, and the rule that
+/-- The Isabelle promise/proposal invariants, vote provenance, and the rule that
 one proposal ballot has one value. -/
 structure Inv : Prop where
   quorum : ∀ b c, S.proposed b → S.chosen c → S.lt c b → Frown (S.QI b) (S.QII c)
@@ -55,7 +55,7 @@ structure Inv : Prop where
   proposed : ∀ a b v, S.voted a b v → S.proposed b
   voteValue : ∀ a b v, S.voted a b v → v = S.proposalValue b
 
-/-- The vote-carrying invariants imply Turner’s six Synod invariants. -/
+/-- The vote-carrying invariants imply the six Synod invariants. -/
 theorem synod_inv (h : S.Inv) : S.synod.Inv where
   s1 := h.quorum
   s2 := by
@@ -76,7 +76,7 @@ theorem synod_inv (h : S.Inv) : S.synod.Inv where
     exact h.proposed a b v vote
   s6 := fun _ choice => choice
 
-/-- Turner’s induction proves agreement of the proposal values, and the
+/-- The Synod induction proves agreement of the proposal values, and the
 one-value-per-ballot rule identifies them with the values in the votes. -/
 theorem agreement (order : S.synod.Order) (h : S.Inv)
     (nonempty : ∀ b q, S.QII b q → ∃ a, q a)
