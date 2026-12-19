@@ -12,3 +12,4 @@ import UPaxos.PromiseTransitions
 import UPaxos.PipelineTransitions
 import UPaxos.ReachableHistory
 import UPaxos.AcceptorTrace
+import UPaxos.GlobalExecution

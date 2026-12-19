@@ -45,3 +45,5 @@ import PaxosMembership
 #print axioms AcceptorTrace.bound_promise_alignment
 #print axioms AcceptorTrace.accept_alignment
 #print axioms AcceptorTrace.guarded_reachable
+#print axioms Reachability.exec_reachable
+#print axioms Reachability.exec_agreement
