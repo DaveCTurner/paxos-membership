@@ -17,3 +17,11 @@ inc.tex
 .stack-work
 *.fig.bak
 test.fig
+
+# Lean and Lake proof build products
+lean/.lake/
+lean/.tmp/
+
+# Secrets and local credentials — never commit
+.env
+.runpod/
