@@ -47,3 +47,7 @@ import PaxosMembership
 #print axioms AcceptorTrace.guarded_reachable
 #print axioms Reachability.exec_reachable
 #print axioms Reachability.exec_agreement
+#print axioms Reachability.trace_exec
+#print axioms Reachability.two_trace_exec
+#print axioms Reachability.merged_exec
+#print axioms Reachability.merged_agreement
