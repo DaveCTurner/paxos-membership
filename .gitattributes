@@ -1,0 +1,2 @@
+# The TLA+ files are unmodified upstream examples; preserve their whitespace.
+tla/paxos-made-simple/Paxos.tla -whitespace
