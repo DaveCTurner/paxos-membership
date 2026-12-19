@@ -648,6 +648,46 @@ local `Trace.promise` step IS a `Reachability.GStep.freePromise` on the
 projected history, with the no-acceptance guard discharged from
 `trace_sound`'s `LastVote` and the era guard as the `b ≤ i` premise. The
 propositional bridge `promise_step_update` carries the local report shape
-`(p = b ∧ last = none)` to the global update. Remaining: bound-promise and
-acceptance event alignment (the latter needs a `2a`-provenance premise the
-local trace cannot supply) and the whole-trace induction into `Reachable`.
+`(p = b ∧ last = none)` to the global update.
+
+> Status update 2026-12-19: the "Remaining" items above are done. See the
+> completion record in the next section.
+
+## Completion record (2026-12-19)
+
+The reachability plan is complete: the development now constructs global
+histories from guarded message transitions and proves per-instance agreement
+end to end for the composed multi-acceptor execution. All gates below run
+green at `9c4b81c`: `lake build` (486 jobs), `lake env lean Audit.lean`
+(no `sorryAx`), and the delayed-ballot regression.
+
+| Module | Result |
+| --- | --- |
+| `lean/UPaxos/GlobalFrame.lean` | `emptyHistory_inv`, `Step`/`MessageFrame` shapes, `step_frames` (commits `911656b`, `1385ce1`). |
+| `lean/UPaxos/PromiseTransitions.lean` | The five guarded core events preserve `Paxos.Inv`: `freePromise_inv` (`1f0d43d`), `boundPromise_inv`/`multiPromise_inv` (`c822f3d`), `acceptance_inv` (`720739b`), `proposal_inv`, `choice_inv` (`719c569`). |
+| `lean/UPaxos/ReachableHistory.lean` | `GStep`/`Reachable`, `reachable_inv`, `reachable_agreement` (`1385ce1`). |
+| `lean/UPaxos/PipelineTransitions.lean` | Pipeline-level transitions under one generic `coreStep_inv` lift (`de33b47`), `PGStep`/`PReachable`, `preachable_inv`/`preachable_agreement` under `EraMono` (`70d0025`), and the fused envelope `PFused`/`fused_inv`/`fused_reachable` — the repetitive-construct reading: head guard, per-slot body, finite-count tail; accept the first, accept them all (`965e710`). |
+| `lean/UPaxos/AcceptorTrace.lean` | `project`/`reports`/`project_inv` (`7806a54`); multi-acceptor `overlay`/`overlay_inv` (`77d6ac4`); local-step alignment `promise_alignment` (`4290f9e`), `bound_promise_alignment`, `accept_alignment` (2a provenance as explicit premise), `GuardedTrace`/`guarded_reachable` (`6f4a3bd`). |
+| `lean/UPaxos/GlobalExecution.lean` | `Exec`: any finite schedule of guarded steps, existential over schedules, no fairness; `exec_from_reachable`, `exec_reachable`, `exec_agreement` (`178173b`). |
+| `lean/UPaxos/TraceMerge.lean` | `TraceSegment` (a data-carrying mirror of `GuardedTrace`), `trace_exec`, `two_trace_exec`, `merged_exec`, `merged_exec_leader` (the leader tail supplies 2a provenance as schedule ordering), `merged_agreement` — the end-to-end theorem (`9c4b81c`). |
+
+Executable witnesses: `proof-runs/reachability-003c-witness.lean`,
+`reachability-006-witness.lean`, `reachability-007-witness.lean`,
+`reachability-008-witness.lean` (existential schedule: two promises, proposal,
+two acceptances), `reachability-009-witness.lean` (full merge: two acceptor
+traces, leader proposal, two acceptances, choice — `Reachable`, `chosen 0 5`,
+agreement applied).
+
+Design decisions that the proofs forced:
+
+- The multi-promise era guard is `i ≤ H.known` (the original era guard was
+  formally refuted: `Pipeline.Inv` needs `slot (min i known)`).
+- The acceptor projection is single-instance (`projectAt`); the all-slots
+  projection makes alignment false.
+- Proposal 2a provenance cannot come from a bare local trace; it enters the
+  global execution as schedule ordering (the leader's proposal event precedes
+  any acceptance of that ballot), which is exactly the premise
+  `merged_exec_leader` discharges.
+- Choice alignment over acceptor traces is comment-only by design: acceptor
+  traces carry no chosen messages; leader choice events live in the
+  execution layer.

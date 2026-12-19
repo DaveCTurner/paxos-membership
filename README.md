@@ -4,6 +4,21 @@
 
 [Full paper (PDF)](http://tessanddave.com/paxos-reconf-latest.pdf)
 
+## Lean 4 proof development
+
+`lean/` contains a Lean 4 (Mathlib-pinned) proof development of this paper's
+safety argument, following the Isabelle sources in `isabelle/` and Lamport's
+TLA+ proof in `tla/paxos-made-simple/`. Beyond the core reduction (Synod
+agreement, era-based quorum topology, pipeline suffix promises, local acceptor
+invariants), the reachability layer constructs global histories from guarded
+message transitions and proves per-instance agreement end to end for the
+composed multi-acceptor execution — including the fused-envelope (batched
+phase-2) preservation and the existential-schedule merge of acceptor traces
+with leader events. See [`lean/README.md`](lean/README.md) for the module
+map and audit, and [`REACHABILITY.md`](REACHABILITY.md) for the milestone
+plan and completion record. Build with `cd lean && lake build && lake env
+lean Audit.lean` (no `sorry`, no `native_decide`).
+
 ## Prior art for the Leanstral RunPod harness
 
 The existing harness has two deliberately separate layers:
