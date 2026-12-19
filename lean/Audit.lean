@@ -33,6 +33,8 @@ import PaxosMembership
 #print axioms Reachability.pempty_inv
 #print axioms Reachability.preachable_inv
 #print axioms Reachability.preachable_agreement
+#print axioms Reachability.fused_inv
+#print axioms Reachability.fused_reachable
 #print axioms AcceptorTrace.reports
 #print axioms AcceptorTrace.project_inv
 #print axioms AcceptorTrace.overlay_reports

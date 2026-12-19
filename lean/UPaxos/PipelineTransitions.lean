@@ -411,6 +411,33 @@ inductive PReachable (S : StaticProtocol A B V) (k : Nat) :
   | step {H H' : Pipeline A B V} : PReachable S k H → PGStep S H H' →
       PReachable S k H'
 
+/-- One guarded pipeline event step preserves the pipeline invariant and keeps
+the core aligned with the fixed protocol. The six constructor cases are the
+shared step obligation of the reachability induction and the fused slab. -/ 
+private theorem pstep_inv {S : StaticProtocol A B V} {H H' : Pipeline A B V}
+    (h : H.Inv)
+    (halt : H.core.lt = S.order.lt ∧ H.core.topology = S.topology ∧
+      H.core.epochs = S.epochs)
+    (hs : PGStep S H H') :
+    H'.Inv ∧ H'.core.lt = S.order.lt ∧ H'.core.topology = S.topology ∧
+      H'.core.epochs = S.epochs := by
+  rcases hs with
+    ⟨active, noAccept, era⟩ |
+    ⟨active, accepted, greatest, lower, valueEq, promiseMax, era⟩ |
+    ⟨fresh, quorum, promises, greatest⟩ |
+    ⟨proposed, freeLe, boundLe⟩ |
+    ⟨quorum, votes, epoch⟩ |
+    ⟨active, noAccept, era⟩
+  · exact ⟨pFreePromise_inv h halt active noAccept era, rfl, rfl, rfl⟩
+  · exact ⟨pBoundPromise_inv h halt active accepted greatest lower
+      valueEq promiseMax era, rfl, rfl, rfl⟩
+  · exact ⟨pProposal_inv h halt fresh quorum promises greatest, rfl, rfl, rfl⟩
+  · exact ⟨pAcceptance_inv h halt proposed freeLe boundLe, rfl, rfl, rfl⟩
+  · exact ⟨pChoice_inv h halt quorum votes epoch, rfl, rfl, rfl⟩
+  · rename_i i a b
+    exact ⟨multiPromise_inv h i a b active noAccept (by rw [halt.2.2]; exact era),
+      halt.1, halt.2.1, halt.2.2⟩
+
 /-- The base pipeline satisfies the pipeline invariant whenever the fixed
 protocol has monotone instance epochs. -/ 
 theorem pempty_inv {S : StaticProtocol A B V} (hmono : EraMono S) (k : Nat) :
@@ -463,33 +490,54 @@ theorem preachable_inv {S : StaticProtocol A B V} {k : Nat} (hmono : EraMono S)
       H.core.epochs = S.epochs := by
   induction h with
   | empty => exact ⟨pempty_inv hmono k, rfl, rfl, rfl⟩
-  | @step H' _ _ hs ih =>
+  | @step _ _ _ hs ih =>
     obtain ⟨hP, hlt, htopology, hepochs⟩ := ih
-    have aligned : H'.core.lt = S.order.lt ∧ H'.core.topology = S.topology ∧
-        H'.core.epochs = S.epochs := ⟨hlt, htopology, hepochs⟩
-    rcases hs with
-      ⟨active, noAccept, era⟩ |
-      ⟨active, accepted, greatest, lower, valueEq, promiseMax, era⟩ |
-      ⟨fresh, quorum, promises, greatest⟩ |
-      ⟨proposed, freeLe, boundLe⟩ |
-      ⟨quorum, votes, epoch⟩ |
-      ⟨active, noAccept, era⟩
-    · exact ⟨pFreePromise_inv hP aligned active noAccept era, rfl, rfl, rfl⟩
-    · exact ⟨pBoundPromise_inv hP aligned active accepted greatest lower
-        valueEq promiseMax era, rfl, rfl, rfl⟩
-    · exact ⟨pProposal_inv hP aligned fresh quorum promises greatest, rfl, rfl, rfl⟩
-    · exact ⟨pAcceptance_inv hP aligned proposed freeLe boundLe, rfl, rfl, rfl⟩
-    · exact ⟨pChoice_inv hP aligned quorum votes epoch, rfl, rfl, rfl⟩
-    · rename_i i a b
-      exact ⟨multiPromise_inv hP i a b active noAccept (by rw [hepochs]; exact era),
-        hlt, htopology, hepochs⟩
+    exact pstep_inv hP ⟨hlt, htopology, hepochs⟩ hs
 
 /-- Per-instance agreement holds for every reachable pipeline with no history
-premises at the top level. -/ 
+premises at the top level. -/
 theorem preachable_agreement {S : StaticProtocol A B V} {k : Nat} (hmono : EraMono S)
     {H : Pipeline A B V} (h : PReachable S k H) {i : Nat} {b c : B}
     (hb : H.core.chosen i b) (hc : H.core.chosen i c) :
     H.core.value i b = H.core.value i c :=
   Pipeline.agreement (preachable_inv hmono h).1 hb hc
+
+/-- A fused slab of guarded pipeline steps: the envelope's head event guard is
+the entry assertion, each body step is one packed operation through the
+ordinary accept path, and the finite operation count gives the tail. The slab
+cannot be interrupted mid-fold, so the telescoping collapses the permutation
+space: the induction is over the slab, not over interleavings. -/
+inductive PFused (S : StaticProtocol A B V) :
+    Pipeline A B V → Pipeline A B V → Prop where
+  | nil (H : Pipeline A B V) : PFused S H H
+  | cons {H H' H'' : Pipeline A B V} :
+      PGStep S H H' → PFused S H' H'' → PFused S H H''
+
+/-- Accept the first, accept them all: a fused slab applied to an
+invariant-satisfying, aligned pipeline ends invariant-satisfying and aligned.
+No era-monotonicity premise is needed; the per-slot preservation and the
+finite slab length carry the induction. -/
+theorem fused_inv {S : StaticProtocol A B V}
+    {H H' : Pipeline A B V} (hf : PFused S H H') (h : H.Inv)
+    (halt : H.core.lt = S.order.lt ∧ H.core.topology = S.topology ∧
+      H.core.epochs = S.epochs) :
+    H'.Inv ∧ H'.core.lt = S.order.lt ∧ H'.core.topology = S.topology ∧
+      H'.core.epochs = S.epochs := by
+  revert h halt
+  induction hf with
+  | nil => intro h halt; exact ⟨h, halt⟩
+  | cons hs _ ih =>
+    intro h halt
+    obtain ⟨h1, a1⟩ := pstep_inv h halt hs
+    exact ih h1 a1
+
+/-- A fused slab extends any reachable pipeline to a reachable pipeline. -/
+theorem fused_reachable {S : StaticProtocol A B V} {k : Nat}
+    {H H' : Pipeline A B V} (hf : PFused S H H')
+    (hr : PReachable S k H) : PReachable S k H' := by
+  revert hr
+  induction hf with
+  | nil => intro hr; exact hr
+  | cons hs _ ih => intro hr; exact ih (PReachable.step hr hs)
 
 end Reachability
