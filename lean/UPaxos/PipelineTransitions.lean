@@ -16,6 +16,134 @@ noncomputable def coreStep (S : StaticProtocol A B V) (H : Pipeline A B V) (e : 
   known := H.known
   suffix := H.suffix
 
+
+/-- Field-wise equality of Paxos histories. -/
+private theorem paxos_ext {P Q : Paxos A B V}
+    (hlt : P.lt = Q.lt) (htopology : P.topology = Q.topology)
+    (hepochs : P.epochs = Q.epochs)
+    (hfree : P.promisedFree = Q.promisedFree)
+    (hprev : P.promisedPrev = Q.promisedPrev)
+    (hproposed : P.proposed = Q.proposed)
+    (haccepted : P.accepted = Q.accepted)
+    (hchosen : P.chosen = Q.chosen)
+    (hvalue : P.value = Q.value) : P = Q := by
+  obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := P
+  obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9⟩ := Q
+  simp only [Paxos.mk.injEq]
+  exact ⟨hlt, htopology, hepochs, hfree, hprev, hproposed, haccepted, hchosen, hvalue⟩
+
+/-- The expanded view of a core step is the Paxos-level update of the
+expanded history; only the free-promise event needs a propositional
+(associativity/commutativity of `Or`) adjustment. -/
+private theorem coreStep_expanded (S : StaticProtocol A B V) (H : Pipeline A B V)
+    (e : Event A B V) :
+    (coreStep S H e).expanded = update S H.expanded e := by
+  cases e with
+  | multiPromise _ _ _ => exact paxos_ext rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  | freePromise i a b =>
+    refine paxos_ext rfl rfl rfl ?_ rfl rfl rfl rfl rfl
+    funext j x c
+    show ((H.core.promisedFree j x c ∨ (j = i ∧ x = a ∧ c = b)) ∨
+        ∃ k, k ≤ j ∧ H.suffix k x c) =
+      ((H.core.promisedFree j x c ∨ ∃ k, k ≤ j ∧ H.suffix k x c) ∨
+        (j = i ∧ x = a ∧ c = b))
+    apply propext
+    constructor
+    · intro h
+      rcases h with (h | h) | ⟨k, hk, hs⟩
+      · exact Or.inl (Or.inl h)
+      · exact Or.inr h
+      · exact Or.inl (Or.inr ⟨k, hk, hs⟩)
+    · intro h
+      rcases h with (h | ⟨k, hk, hs⟩) | h
+      · exact Or.inl (Or.inl h)
+      · exact Or.inr ⟨k, hk, hs⟩
+      · exact Or.inl (Or.inr h)
+  | boundPromise _ _ _ _ => exact paxos_ext rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  | proposal _ _ _ => exact paxos_ext rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  | acceptance _ _ _ => exact paxos_ext rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  | choice _ _ => exact paxos_ext rfl rfl rfl rfl rfl rfl rfl rfl rfl
+
+/-- Generic lifting lemma: a core event whose Paxos-level update of the
+expanded history satisfies `CoreInv`, together with the pipeline-level
+era/suffix/free/bound obligations, yields the pipeline invariant. -/
+private theorem coreStep_inv {S : StaticProtocol A B V} {H : Pipeline A B V} {e : Event A B V}
+    (hcore : (update S H.expanded e).CoreInv)
+    (eras : ∀ i j, i ≤ j → S.epochs.slot i ≤ S.epochs.slot j)
+    (suffix : ∀ j a b, H.suffix j a b →
+      S.epochs.ballot b ≤ S.epochs.slot (min j H.known) ∧
+      ∀ i c, j ≤ i → S.order.lt c b → ¬ (update S H.core e).accepted i a c)
+    (free : ∀ i a b, (update S H.core e).promisedFree i a b →
+      S.epochs.ballot b ≤ S.epochs.slot (min i H.known))
+    (bound : ∀ i a b c, (update S H.core e).promisedPrev i a b c →
+      S.epochs.ballot b ≤ S.epochs.slot (min i H.known)) :
+    (coreStep S H e).Inv := by
+  refine ⟨?_, eras, suffix, free, bound⟩
+  rw [coreStep_expanded]
+  exact hcore
+
+/-- The static alignment transfers to the expanded history. -/
+private theorem expanded_aligned {S : StaticProtocol A B V} {H : Pipeline A B V}
+    (hlt : H.core.lt = S.order.lt) (htopology : H.core.topology = S.topology)
+    (hepochs : H.core.epochs = S.epochs) :
+    H.expanded.lt = S.order.lt ∧ H.expanded.topology = S.topology ∧
+      H.expanded.epochs = S.epochs := by
+  refine ⟨?_, ?_, ?_⟩
+  · show H.core.lt = S.order.lt
+    exact hlt
+  · show H.core.topology = S.topology
+    exact htopology
+  · show H.core.epochs = S.epochs
+    exact hepochs
+
+/-- The era-monotonicity obligation frames through the static epochs. -/
+private theorem eras_frame {S : StaticProtocol A B V} {H : Pipeline A B V}
+    (hepochs : H.core.epochs = S.epochs) (h : H.Inv) :
+    ∀ i j, i ≤ j → S.epochs.slot i ≤ S.epochs.slot j := by
+  intro i j hij
+  have h0 := h.eras i j hij
+  rw [hepochs] at h0
+  exact h0
+
+/-- The suffix obligation frames when the event adds no acceptance. -/
+private theorem suffix_frame {S : StaticProtocol A B V} {H : Pipeline A B V}
+    {e : Event A B V}
+    (hlt : H.core.lt = S.order.lt) (hepochs : H.core.epochs = S.epochs) (h : H.Inv)
+    (frame : ∀ i a b, (update S H.core e).accepted i a b → H.core.accepted i a b) :
+    ∀ j a b, H.suffix j a b →
+      S.epochs.ballot b ≤ S.epochs.slot (min j H.known) ∧
+      ∀ i c, j ≤ i → S.order.lt c b → ¬ (update S H.core e).accepted i a c := by
+  intro j a b hs
+  have h0 := h.suffix j a b hs
+  rw [hepochs, hlt] at h0
+  exact ⟨h0.1, fun i c hij hlt' hacc => h0.2 i c hij hlt' (frame i a c hacc)⟩
+
+/-- The free-promise era obligation frames when the event adds no free
+promise. -/
+private theorem free_frame {S : StaticProtocol A B V} {H : Pipeline A B V}
+    {e : Event A B V}
+    (hepochs : H.core.epochs = S.epochs) (h : H.Inv)
+    (frame : ∀ i a b, (update S H.core e).promisedFree i a b → H.core.promisedFree i a b) :
+    ∀ i a b, (update S H.core e).promisedFree i a b →
+      S.epochs.ballot b ≤ S.epochs.slot (min i H.known) := by
+  intro i a b hp
+  have h0 := h.free i a b (frame i a b hp)
+  rw [hepochs] at h0
+  exact h0
+
+/-- The bound-promise era obligation frames when the event adds no bound
+promise. -/
+private theorem bound_frame {S : StaticProtocol A B V} {H : Pipeline A B V}
+    {e : Event A B V}
+    (hepochs : H.core.epochs = S.epochs) (h : H.Inv)
+    (frame : ∀ i a b c, (update S H.core e).promisedPrev i a b c → H.core.promisedPrev i a b c) :
+    ∀ i a b c, (update S H.core e).promisedPrev i a b c →
+      S.epochs.ballot b ≤ S.epochs.slot (min i H.known) := by
+  intro i a b c hp
+  have h0 := h.bound i a b c (frame i a b c hp)
+  rw [hepochs] at h0
+  exact h0
+
 /-- A free-promise core event preserves the pipeline invariant. The promised
 instance is active and the acceptor has no acceptance there; the new core
 promise gets its pipeline era bound from the active instance. -/ 
@@ -29,119 +157,21 @@ theorem pFreePromise_inv {S : StaticProtocol A B V} {H : Pipeline A B V}
     (era : S.epochs.ballot b ≤ S.epochs.slot i) :
     (coreStep S H (.freePromise i a b)).Inv := by
   rcases aligned with ⟨hlt, htopology, hepochs⟩
-  have hc := h.core
-  have horder : WellFounded H.core.lt ∧
-      (∀ x y z, H.core.lt x y → H.core.lt y z → H.core.lt x z) ∧
-      (∀ x, ¬ H.core.lt x x) ∧
-      (∀ x y, H.core.lt x y ∨ x = y ∨ H.core.lt y x) := hc.order
-  rw [hlt] at horder
-  have hmono : ∀ x y, H.core.lt y x → H.core.epochs.ballot y ≤ H.core.epochs.ballot x :=
-    hc.ballotEraMono
-  rw [hlt, hepochs] at hmono
-  have hprevious : ∀ j x d k, H.core.promisedPrev j x d k →
-      H.core.lt k d ∧ H.core.accepted j x k ∧
-      ∀ e, H.core.lt k e → H.core.lt e d → ¬ H.core.accepted j x e := hc.previous
-  rw [hlt] at hprevious
-  have hproposal : ∀ j d, H.core.proposed j d → ∃ q,
-      H.core.topology.QI (H.core.epochs.ballot d) q ∧
-      (∀ x, q x → H.expanded.promisedFree j x d ∨ ∃ c, H.core.promisedPrev j x d c) ∧
-      ((∃ x c, q x ∧ H.core.promisedPrev j x d c) →
-        ∃ m, (∃ x, q x ∧ H.core.promisedPrev j x d m) ∧
-          (∀ x c, q x → H.core.promisedPrev j x d c → ¬ H.core.lt m c) ∧
-          H.core.value j d = H.core.value j m) := hc.proposal
-  rw [htopology, hepochs, hlt] at hproposal
-  have hacceptance : ∀ j x d, H.core.accepted j x d → H.core.proposed j d := hc.acceptance
-  have hchoiceEpoch : ∀ j d, H.core.chosen j d →
-      H.core.epochs.slot j ≤ H.core.epochs.ballot d + 1 := hc.choiceEpoch
-  rw [hepochs] at hchoiceEpoch
-  have hchoice : ∀ j d, H.core.chosen j d → ∃ q,
-      H.core.topology.QII (H.core.epochs.slot j) q ∧
-      ∀ x, q x → H.core.accepted j x d := hc.choice
-  rw [htopology, hepochs] at hchoice
-  have heras : ∀ x y, x ≤ y → S.epochs.slot x ≤ S.epochs.slot y := by
-    have h0 := h.eras
-    rw [hepochs] at h0
-    exact h0
-  have hbound : ∀ j x c d, H.core.promisedPrev j x c d →
+  have hcore : (update S H.expanded (.freePromise i a b)).CoreInv :=
+    (freePromise_inv (Pipeline.core_inv h) (expanded_aligned hlt htopology hepochs)
+      noAccept era).core
+  have hfree : ∀ j x c, (update S H.core (.freePromise i a b)).promisedFree j x c →
       S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.bound
-    rw [hepochs] at h0
-    exact h0
-  have hsuffix : ∀ j x c, H.suffix j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) ∧
-      ∀ j' c', j ≤ j' → S.order.lt c' c → ¬ H.core.accepted j' x c' := by
-    have h0 := h.suffix
-    rw [hepochs, hlt] at h0
-    exact h0
-  have hnonemptyI : ∀ e q, H.core.topology.QI e q → ∃ x, q x := hc.nonemptyI
-  have hnonemptyII : ∀ e q, H.core.topology.QII e q → ∃ x, q x := hc.nonemptyII
-  rw [htopology] at hnonemptyI hnonemptyII
-  have hltQ : (coreStep S H (.freePromise i a b)).expanded.lt = S.order.lt := rfl
-  have htopologyQ : (coreStep S H (.freePromise i a b)).expanded.topology = S.topology := rfl
-  have hepochsQ : (coreStep S H (.freePromise i a b)).expanded.epochs = S.epochs := rfl
-  have hprevQ : (coreStep S H (.freePromise i a b)).expanded.promisedPrev = H.core.promisedPrev := rfl
-  have hproposedQ : (coreStep S H (.freePromise i a b)).expanded.proposed = H.core.proposed := rfl
-  have hacceptedQ : (coreStep S H (.freePromise i a b)).expanded.accepted = H.core.accepted := rfl
-  have hchosenQ : (coreStep S H (.freePromise i a b)).expanded.chosen = H.core.chosen := rfl
-  have hvalueQ : (coreStep S H (.freePromise i a b)).expanded.value = H.core.value := rfl
-  refine ⟨?_, heras, hsuffix, ?_, hbound⟩
-  · refine {
-      order := by simpa only [hltQ] using horder
-      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
-      free := ?_
-      previous := by simpa only [hprevQ, hacceptedQ, hltQ] using hprevious
-      proposal := by
-        intro j d hprop
-        have hprop' : H.core.proposed j d := hprop
-        obtain ⟨q, hq, hpromises, hmax⟩ := hproposal j d hprop'
-        refine ⟨q, hq, ?_, ?_⟩
-        · intro x hx
-          rcases hpromises x hx with hp | hp
-          · rcases hp with hp | ⟨k, hkj, hs⟩
-            · have hcorep : (coreStep S H (.freePromise i a b)).core.promisedFree j x d :=
-                Or.inl hp
-              have hpnew : (coreStep S H (.freePromise i a b)).expanded.promisedFree j x d :=
-                Or.inl hcorep
-              exact Or.inl hpnew
-            · have hs' : (coreStep S H (.freePromise i a b)).suffix k x d := hs
-              have hpnew : (coreStep S H (.freePromise i a b)).expanded.promisedFree j x d :=
-                Or.inr ⟨k, hkj, hs'⟩
-              exact Or.inl hpnew
-          · exact Or.inr hp
-        · intro hbound'
-          obtain ⟨m, hm, hmaxm, hval⟩ := hmax hbound'
-          exact ⟨m, hm, hmaxm, hval⟩
-      acceptance := by simpa only [hacceptedQ, hproposedQ] using hacceptance
-      choiceEpoch := by simpa only [hepochsQ, hchosenQ] using hchoiceEpoch
-      choice := by simpa only [htopologyQ, hepochsQ, hacceptedQ, hchosenQ] using hchoice
-      nonemptyI := by simpa only [htopologyQ] using hnonemptyI
-      nonemptyII := by simpa only [htopologyQ] using hnonemptyII
-    }
-    · intro j x d c hp hltc hacc
-      rw [hltQ, ← hlt] at hltc
-      have hp' : (H.core.promisedFree j x d ∨ (j = i ∧ x = a ∧ d = b)) ∨
-          (∃ k, k ≤ j ∧ H.suffix k x d) := hp
-      rcases hp' with (hp' | hp') | ⟨k, hkj, hs⟩
-      · have hold : H.expanded.promisedFree j x d := Or.inl hp'
-        exact hc.free j x d c hold hltc hacc
-      · obtain ⟨rfl, rfl, rfl⟩ := hp'
-        exact noAccept c hacc
-      · have hold : H.expanded.promisedFree j x d := Or.inr ⟨k, hkj, hs⟩
-        exact hc.free j x d c hold hltc hacc
-  · intro j x c hp
-    have hfree0 : ∀ j x c, H.core.promisedFree j x c →
-        S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-      have h0 := h.free
+    intro j x c hp
+    rcases hp with hp | ⟨hji, _hxa, hcb⟩
+    · have h0 := h.free j x c hp
       rw [hepochs] at h0
       exact h0
-    have hp' : H.core.promisedFree j x c ∨ (j = i ∧ x = a ∧ c = b) := hp
-    rcases hp' with hp' | ⟨hji, hxa, hcb⟩
-    · exact hfree0 j x c hp'
-    · rw [hcb]
-      show S.epochs.ballot b ≤ S.epochs.slot (min j H.known)
-      rw [hji, Nat.min_eq_left active]
+    · rw [hcb, hji, Nat.min_eq_left active]
       exact era
-
+  exact coreStep_inv hcore (eras_frame hepochs h)
+    (suffix_frame hlt hepochs h (fun _ _ _ h => h)) hfree
+    (bound_frame hepochs h (fun _ _ _ _ h => h))
 /-- A bound-promise core event preserves the pipeline invariant. The payload
 report is accepted, greatest, strictly below the promise, tied to the proposal
 value, and maximal among that ballot's earlier reports; the promised instance
@@ -160,145 +190,21 @@ theorem pBoundPromise_inv {S : StaticProtocol A B V} {H : Pipeline A B V}
     (era : S.epochs.ballot b ≤ S.epochs.slot i) :
     (coreStep S H (.boundPromise i a b c)).Inv := by
   rcases aligned with ⟨hlt, htopology, hepochs⟩
-  have hc := h.core
-  have horder : WellFounded H.core.lt ∧
-      (∀ x y z, H.core.lt x y → H.core.lt y z → H.core.lt x z) ∧
-      (∀ x, ¬ H.core.lt x x) ∧
-      (∀ x y, H.core.lt x y ∨ x = y ∨ H.core.lt y x) := hc.order
-  rw [hlt] at horder
-  have hmono : ∀ x y, H.core.lt y x → H.core.epochs.ballot y ≤ H.core.epochs.ballot x :=
-    hc.ballotEraMono
-  rw [hlt, hepochs] at hmono
-  have hprevious : ∀ j x d k, H.core.promisedPrev j x d k →
-      H.core.lt k d ∧ H.core.accepted j x k ∧
-      ∀ e, H.core.lt k e → H.core.lt e d → ¬ H.core.accepted j x e := hc.previous
-  rw [hlt] at hprevious
-  have hproposal : ∀ j d, H.core.proposed j d → ∃ q,
-      H.core.topology.QI (H.core.epochs.ballot d) q ∧
-      (∀ x, q x → H.expanded.promisedFree j x d ∨ ∃ c', H.core.promisedPrev j x d c') ∧
-      ((∃ x c', q x ∧ H.core.promisedPrev j x d c') →
-        ∃ m, (∃ x, q x ∧ H.core.promisedPrev j x d m) ∧
-          (∀ x c', q x → H.core.promisedPrev j x d c' → ¬ H.core.lt m c') ∧
-          H.core.value j d = H.core.value j m) := hc.proposal
-  rw [htopology, hepochs, hlt] at hproposal
-  have hacceptance : ∀ j x d, H.core.accepted j x d → H.core.proposed j d := hc.acceptance
-  have hchoiceEpoch : ∀ j d, H.core.chosen j d →
-      H.core.epochs.slot j ≤ H.core.epochs.ballot d + 1 := hc.choiceEpoch
-  rw [hepochs] at hchoiceEpoch
-  have hchoice : ∀ j d, H.core.chosen j d → ∃ q,
-      H.core.topology.QII (H.core.epochs.slot j) q ∧
-      ∀ x, q x → H.core.accepted j x d := hc.choice
-  rw [htopology, hepochs] at hchoice
-  have hnonemptyI : ∀ e q, H.core.topology.QI e q → ∃ x, q x := hc.nonemptyI
-  have hnonemptyII : ∀ e q, H.core.topology.QII e q → ∃ x, q x := hc.nonemptyII
-  rw [htopology] at hnonemptyI hnonemptyII
-  have heras : ∀ x y, x ≤ y → S.epochs.slot x ≤ S.epochs.slot y := by
-    have h0 := h.eras
-    rw [hepochs] at h0
-    exact h0
-  have hfree0 : ∀ j x c, H.core.promisedFree j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.free
-    rw [hepochs] at h0
-    exact h0
-  have hbound0 : ∀ j x c d, H.core.promisedPrev j x c d →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.bound
-    rw [hepochs] at h0
-    exact h0
-  have hsuffix : ∀ j x c, H.suffix j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) ∧
-      ∀ j' c', j ≤ j' → S.order.lt c' c → ¬ H.core.accepted j' x c' := by
-    have h0 := h.suffix
-    rw [hepochs, hlt] at h0
-    exact h0
-  have hltQ : (coreStep S H (.boundPromise i a b c)).expanded.lt = S.order.lt := rfl
-  have htopologyQ : (coreStep S H (.boundPromise i a b c)).expanded.topology = S.topology := rfl
-  have hepochsQ : (coreStep S H (.boundPromise i a b c)).expanded.epochs = S.epochs := rfl
-  have hprevQ : (coreStep S H (.boundPromise i a b c)).expanded.promisedPrev =
-      (fun j x d k => H.core.promisedPrev j x d k ∨ (j = i ∧ x = a ∧ d = b ∧ k = c)) := rfl
-  have hproposedQ : (coreStep S H (.boundPromise i a b c)).expanded.proposed = H.core.proposed := rfl
-  have hacceptedQ : (coreStep S H (.boundPromise i a b c)).expanded.accepted = H.core.accepted := rfl
-  have hchosenQ : (coreStep S H (.boundPromise i a b c)).expanded.chosen = H.core.chosen := rfl
-  have hvalueQ : (coreStep S H (.boundPromise i a b c)).expanded.value = H.core.value := rfl
-  refine ⟨?_, heras, hsuffix, hfree0, ?_⟩
-  · refine {
-      order := by simpa only [hltQ] using horder
-      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
-      free := by
-        intro j x d c' hp hltc hacc
-        rw [hltQ, ← hlt] at hltc
-        have hp' : H.expanded.promisedFree j x d := hp
-        exact hc.free j x d c' hp' hltc hacc
-      previous := ?_
-      proposal := ?_
-      acceptance := by simpa only [hacceptedQ, hproposedQ] using hacceptance
-      choiceEpoch := by simpa only [hepochsQ, hchosenQ] using hchoiceEpoch
-      choice := by simpa only [htopologyQ, hepochsQ, hacceptedQ, hchosenQ] using hchoice
-      nonemptyI := by simpa only [htopologyQ] using hnonemptyI
-      nonemptyII := by simpa only [htopologyQ] using hnonemptyII
-    }
-    · intro j x d k hp
-      simp only [hprevQ] at hp
-      rcases hp with hp | ⟨hj, hx, hd, hk⟩
-      · have old := hprevious j x d k hp
-        refine ⟨old.1, old.2.1, ?_⟩
-        intro e hce heb hacc
-        exact old.2.2 e hce heb hacc
-      · rw [hj, hx, hd, hk]
-        refine ⟨by simpa only [hltQ, hlt] using lower, accepted, ?_⟩
-        intro e hce heb hae
-        rcases greatest e hae with heq | helt
-        · subst e
-          exact (horder.2.2.1 c) hce
-        · exact (horder.2.2.1 c) (horder.2.1 c e c
-            hce (by simpa only [hlt] using helt))
-    · intro j d hprop
-      have hprop' : H.core.proposed j d := hprop
-      obtain ⟨q, hq, hpromises, hmax⟩ := hproposal j d hprop'
-      refine ⟨q, hq, ?_, ?_⟩
-      · intro x hx
-        rcases hpromises x hx with hp | ⟨k, hbound⟩
-        · exact Or.inl hp
-        · exact Or.inr ⟨k, Or.inl hbound⟩
-      · intro hbound'
-        by_cases fresh : ∃ x k, q x ∧ (j = i ∧ x = a ∧ d = b ∧ k = c)
-        · obtain ⟨x, k, hx, hj, hxa, hd, hk⟩ := fresh
-          subst j
-          subst x
-          subst d
-          subst k
-          refine ⟨c, ⟨a, hx, Or.inr ⟨rfl, rfl, rfl, rfl⟩⟩, ?_, valueEq⟩
-          · intro x y hx' hp hltck
-            rw [hltQ] at hltck
-            rcases hp with hp | hnew
-            · rcases promiseMax x y hp with heq | helt
-              · subst y
-                exact (horder.2.2.1 c) hltck
-              · exact (horder.2.2.1 y) (horder.2.1 y c y
-                  (by simpa only [hlt] using helt) hltck)
-            · obtain ⟨_, _, _, hy⟩ := hnew
-              subst y
-              exact (horder.2.2.1 c) hltck
-        · have hold : ∃ x k, q x ∧ H.core.promisedPrev j x d k := by
-            rcases hbound' with ⟨x, k, hx, hp | hnew⟩
-            · exact ⟨x, k, hx, hp⟩
-            · exact False.elim (fresh ⟨x, k, hx, hnew⟩)
-          obtain ⟨m, ⟨x, hx, hm⟩, hmaxm, hval⟩ := hmax hold
-          refine ⟨m, ⟨x, hx, Or.inl hm⟩, ?_, hval⟩
-          intro x k hx' hp
-          rcases hp with hp | hnew
-          · exact hmaxm x k hx' hp
-          · exact False.elim (fresh ⟨x, k, hx', hnew⟩)
-  · intro j x d k hp
-    have hp' : H.core.promisedPrev j x d k ∨ (j = i ∧ x = a ∧ d = b ∧ k = c) := hp
-    rcases hp' with hp' | ⟨hj, _hx, hd, _hk⟩
-    · exact hbound0 j x d k hp'
-    · rw [hj, hd]
-      show S.epochs.ballot b ≤ S.epochs.slot (min i H.known)
-      rw [Nat.min_eq_left active]
+  have hcore : (update S H.expanded (.boundPromise i a b c)).CoreInv :=
+    (boundPromise_inv (Pipeline.core_inv h) (expanded_aligned hlt htopology hepochs)
+      accepted greatest lower valueEq promiseMax era).core
+  have hbound : ∀ j x d k, (update S H.core (.boundPromise i a b c)).promisedPrev j x d k →
+      S.epochs.ballot d ≤ S.epochs.slot (min j H.known) := by
+    intro j x d k hp
+    rcases hp with hp | ⟨hji, _hxa, hdb, hkc⟩
+    · have h0 := h.bound j x d k hp
+      rw [hepochs] at h0
+      exact h0
+    · rw [hdb, hji, Nat.min_eq_left active]
       exact era
-
+  exact coreStep_inv hcore (eras_frame hepochs h)
+    (suffix_frame hlt hepochs h (fun _ _ _ h => h))
+    (free_frame hepochs h (fun _ _ _ h => h)) hbound
 /-- Add one suffix promise without changing the core history. -/ 
 def addMultiPromise (H : Pipeline A B V) (i : Nat) (a : A) (b : B) :
     Pipeline A B V where
@@ -387,158 +293,13 @@ theorem pProposal_inv {S : StaticProtocol A B V} {H : Pipeline A B V}
         H.core.value i m = v) :
     (coreStep S H (.proposal i b v)).Inv := by
   rcases aligned with ⟨hlt, htopology, hepochs⟩
-  have hc := h.core
-  have horder : WellFounded H.core.lt ∧
-      (∀ x y z, H.core.lt x y → H.core.lt y z → H.core.lt x z) ∧
-      (∀ x, ¬ H.core.lt x x) ∧
-      (∀ x y, H.core.lt x y ∨ x = y ∨ H.core.lt y x) := hc.order
-  rw [hlt] at horder
-  have hmono : ∀ x y, H.core.lt y x → H.core.epochs.ballot y ≤ H.core.epochs.ballot x :=
-    hc.ballotEraMono
-  rw [hlt, hepochs] at hmono
-  have hprevious : ∀ j x d k, H.core.promisedPrev j x d k →
-      H.core.lt k d ∧ H.core.accepted j x k ∧
-      ∀ e, H.core.lt k e → H.core.lt e d → ¬ H.core.accepted j x e := hc.previous
-  rw [hlt] at hprevious
-  have hproposal : ∀ j d, H.core.proposed j d → ∃ q,
-      H.core.topology.QI (H.core.epochs.ballot d) q ∧
-      (∀ x, q x → H.expanded.promisedFree j x d ∨ ∃ c, H.core.promisedPrev j x d c) ∧
-      ((∃ x c, q x ∧ H.core.promisedPrev j x d c) →
-        ∃ m, (∃ x, q x ∧ H.core.promisedPrev j x d m) ∧
-          (∀ x c, q x → H.core.promisedPrev j x d c → ¬ H.core.lt m c) ∧
-          H.core.value j d = H.core.value j m) := hc.proposal
-  rw [htopology, hepochs, hlt] at hproposal
-  have hacceptance : ∀ j x d, H.core.accepted j x d → H.core.proposed j d := hc.acceptance
-  have hchoiceEpoch : ∀ j d, H.core.chosen j d →
-      H.core.epochs.slot j ≤ H.core.epochs.ballot d + 1 := hc.choiceEpoch
-  rw [hepochs] at hchoiceEpoch
-  have hchoice : ∀ j d, H.core.chosen j d → ∃ q,
-      H.core.topology.QII (H.core.epochs.slot j) q ∧
-      ∀ x, q x → H.core.accepted j x d := hc.choice
-  rw [htopology, hepochs] at hchoice
-  have hnonemptyI : ∀ e q, H.core.topology.QI e q → ∃ x, q x := hc.nonemptyI
-  have hnonemptyII : ∀ e q, H.core.topology.QII e q → ∃ x, q x := hc.nonemptyII
-  rw [htopology] at hnonemptyI hnonemptyII
-  have heras : ∀ x y, x ≤ y → S.epochs.slot x ≤ S.epochs.slot y := by
-    have h0 := h.eras
-    rw [hepochs] at h0
-    exact h0
-  have hfree0 : ∀ j x c, H.core.promisedFree j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.free
-    rw [hepochs] at h0
-    exact h0
-  have hbound0 : ∀ j x c d, H.core.promisedPrev j x c d →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.bound
-    rw [hepochs] at h0
-    exact h0
-  have hsuffix : ∀ j x c, H.suffix j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) ∧
-      ∀ j' c', j ≤ j' → S.order.lt c' c → ¬ H.core.accepted j' x c' := by
-    have h0 := h.suffix
-    rw [hepochs, hlt] at h0
-    exact h0
-  have hltQ : (coreStep S H (.proposal i b v)).expanded.lt = S.order.lt := rfl
-  have htopologyQ : (coreStep S H (.proposal i b v)).expanded.topology = S.topology := rfl
-  have hepochsQ : (coreStep S H (.proposal i b v)).expanded.epochs = S.epochs := rfl
-  have hproposedQ : (coreStep S H (.proposal i b v)).expanded.proposed =
-      (fun j c => H.core.proposed j c ∨ (j = i ∧ c = b)) := rfl
-  have hvalueOld : ∀ j c, ¬ (j = i ∧ c = b) →
-      (coreStep S H (.proposal i b v)).expanded.value j c = H.core.value j c := by
-    intro j c hnc
-    show (update S H.core (.proposal i b v)).value j c = H.core.value j c
-    simp only [update, hnc, if_false]
-  have hvalueNew : (coreStep S H (.proposal i b v)).expanded.value i b = v := by
-    show (update S H.core (.proposal i b v)).value i b = v
-    simp only [update, and_self, if_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · refine {
-      order := by simpa only [hltQ] using horder
-      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
-      free := by
-        intro j x d c hp hltc hacc
-        rw [hltQ, ← hlt] at hltc
-        have hp' : H.expanded.promisedFree j x d := hp
-        exact hc.free j x d c hp' hltc hacc
-      previous := by
-        intro j x d k hp
-        have hp' : H.core.promisedPrev j x d k := hp
-        exact hprevious j x d k hp'
-      proposal := ?_
-      acceptance := by
-        intro j x d hacc
-        have hacc' : H.core.accepted j x d := hacc
-        exact Or.inl (hacceptance j x d hacc')
-      choiceEpoch := by
-        intro j d hchosen
-        have hchosen' : H.core.chosen j d := hchosen
-        exact hchoiceEpoch j d hchosen'
-      choice := by
-        intro j d hchosen
-        have hchosen' : H.core.chosen j d := hchosen
-        obtain ⟨q, hq, hacc⟩ := hchoice j d hchosen'
-        refine ⟨q, hq, ?_⟩
-        intro x hx
-        exact hacc x hx
-      nonemptyI := by simpa only [htopologyQ] using hnonemptyI
-      nonemptyII := by simpa only [htopologyQ] using hnonemptyII
-    }
-    intro j d hprop
-    have hprop' : H.core.proposed j d ∨ (j = i ∧ d = b) := hprop
-    rcases hprop' with hprop' | ⟨hji, hdb⟩
-    · obtain ⟨q', hq', hpromises', hmax'⟩ := hproposal j d hprop'
-      refine ⟨q', hq', ?_, ?_⟩
-      · intro x hx
-        rcases hpromises' x hx with hp | hp
-        · exact Or.inl hp
-        · exact Or.inr hp
-      · intro hbound'
-        obtain ⟨m, hm, hmax, hval⟩ := hmax' hbound'
-        have hlocd : ¬ (j = i ∧ d = b) := by
-          intro hloc
-          rw [hloc.1, hloc.2] at hprop'
-          exact fresh hprop'
-        have hlocm : ¬ (j = i ∧ m = b) := by
-          intro hloc
-          obtain ⟨x, hx, hprev⟩ := hm
-          have haccm := (hprevious j x d m hprev).2.1
-          have hpropm := hacceptance j x m haccm
-          rw [hloc.1, hloc.2] at hpropm
-          exact fresh hpropm
-        refine ⟨m, hm, hmax, ?_⟩
-        rw [hvalueOld j d hlocd, hvalueOld j m hlocm]
-        exact hval
-    · rw [hji, hdb]
-      refine ⟨q, quorum, ?_, ?_⟩
-      · intro x hx
-        rcases promises x hx with hp | hp
-        · exact Or.inl hp
-        · exact Or.inr hp
-      · intro hbound'
-        obtain ⟨m, hm, hmax, hval⟩ := greatest hbound'
-        have hmax' : ∀ x c, q x →
-            (coreStep S H (.proposal i b v)).expanded.promisedPrev i x b c →
-            ¬ (coreStep S H (.proposal i b v)).expanded.lt m c := by
-          intro x c' hx hp
-          have hp' : H.core.promisedPrev i x b c' := hp
-          rw [hltQ, ← hlt]
-          exact hmax x c' hx hp'
-        refine ⟨m, hm, hmax', ?_⟩
-        by_cases hmb : m = b
-        · subst m
-          rfl
-        · rw [hvalueNew, hvalueOld i m (fun hc => hmb hc.2)]
-          exact hval.symm
-
-  · exact heras
-  · intro j x c hs
-    exact hsuffix j x c hs
-  · intro j x c hp
-    exact hfree0 j x c hp
-  · intro j x c d hp
-    exact hbound0 j x c d hp
-
+  have hcore : (update S H.expanded (.proposal i b v)).CoreInv :=
+    (proposal_inv (Pipeline.core_inv h) (expanded_aligned hlt htopology hepochs)
+      fresh quorum promises greatest).core
+  exact coreStep_inv hcore (eras_frame hepochs h)
+    (suffix_frame hlt hepochs h (fun _ _ _ h => h))
+    (free_frame hepochs h (fun _ _ _ h => h))
+    (bound_frame hepochs h (fun _ _ _ _ h => h))
 /-- An acceptance core event preserves the pipeline invariant. The ballot is
 already proposed and every promise by that acceptor in that slot — including
 suffix promises — is at or below the accepted ballot. -/ 
@@ -552,159 +313,31 @@ theorem pAcceptance_inv {S : StaticProtocol A B V} {H : Pipeline A B V}
     (boundLe : ∀ c d, H.core.promisedPrev i a c d → c = b ∨ H.core.lt c b) :
     (coreStep S H (.acceptance i a b)).Inv := by
   rcases aligned with ⟨hlt, htopology, hepochs⟩
-  have hc := h.core
-  have horder : WellFounded H.core.lt ∧
-      (∀ x y z, H.core.lt x y → H.core.lt y z → H.core.lt x z) ∧
-      (∀ x, ¬ H.core.lt x x) ∧
-      (∀ x y, H.core.lt x y ∨ x = y ∨ H.core.lt y x) := hc.order
-  rw [hlt] at horder
-  have hmono : ∀ x y, H.core.lt y x → H.core.epochs.ballot y ≤ H.core.epochs.ballot x :=
-    hc.ballotEraMono
-  rw [hlt, hepochs] at hmono
-  have hprevious : ∀ j x d k, H.core.promisedPrev j x d k →
-      H.core.lt k d ∧ H.core.accepted j x k ∧
-      ∀ e, H.core.lt k e → H.core.lt e d → ¬ H.core.accepted j x e := hc.previous
-  rw [hlt] at hprevious
-  have hproposal : ∀ j d, H.core.proposed j d → ∃ q,
-      H.core.topology.QI (H.core.epochs.ballot d) q ∧
-      (∀ x, q x → H.expanded.promisedFree j x d ∨ ∃ c, H.core.promisedPrev j x d c) ∧
-      ((∃ x c, q x ∧ H.core.promisedPrev j x d c) →
-        ∃ m, (∃ x, q x ∧ H.core.promisedPrev j x d m) ∧
-          (∀ x c, q x → H.core.promisedPrev j x d c → ¬ H.core.lt m c) ∧
-          H.core.value j d = H.core.value j m) := hc.proposal
-  rw [htopology, hepochs, hlt] at hproposal
-  have hacceptance : ∀ j x d, H.core.accepted j x d → H.core.proposed j d := hc.acceptance
-  have hchoiceEpoch : ∀ j d, H.core.chosen j d →
-      H.core.epochs.slot j ≤ H.core.epochs.ballot d + 1 := hc.choiceEpoch
-  rw [hepochs] at hchoiceEpoch
-  have hchoice : ∀ j d, H.core.chosen j d → ∃ q,
-      H.core.topology.QII (H.core.epochs.slot j) q ∧
-      ∀ x, q x → H.core.accepted j x d := hc.choice
-  rw [htopology, hepochs] at hchoice
-  have hnonemptyI : ∀ e q, H.core.topology.QI e q → ∃ x, q x := hc.nonemptyI
-  have hnonemptyII : ∀ e q, H.core.topology.QII e q → ∃ x, q x := hc.nonemptyII
-  rw [htopology] at hnonemptyI hnonemptyII
-  have heras : ∀ x y, x ≤ y → S.epochs.slot x ≤ S.epochs.slot y := by
-    have h0 := h.eras
-    rw [hepochs] at h0
-    exact h0
-  have hfree0 : ∀ j x c, H.core.promisedFree j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.free
-    rw [hepochs] at h0
-    exact h0
-  have hbound0 : ∀ j x c d, H.core.promisedPrev j x c d →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.bound
-    rw [hepochs] at h0
-    exact h0
+  have hcore : (update S H.expanded (.acceptance i a b)).CoreInv :=
+    (acceptance_inv (Pipeline.core_inv h) (expanded_aligned hlt htopology hepochs)
+      proposed freeLe boundLe).core
   have hsuffix : ∀ j x c, H.suffix j x c →
       S.epochs.ballot c ≤ S.epochs.slot (min j H.known) ∧
-      ∀ j' c', j ≤ j' → S.order.lt c' c → ¬ H.core.accepted j' x c' := by
-    have h0 := h.suffix
+      ∀ j' c', j ≤ j' → S.order.lt c' c →
+        ¬ (update S H.core (.acceptance i a b)).accepted j' x c' := by
+    intro j x c hs
+    have h0 := h.suffix j x c hs
     rw [hepochs, hlt] at h0
-    exact h0
-  have hltQ : (coreStep S H (.acceptance i a b)).expanded.lt = S.order.lt := rfl
-  have htopologyQ : (coreStep S H (.acceptance i a b)).expanded.topology = S.topology := rfl
-  have hepochsQ : (coreStep S H (.acceptance i a b)).expanded.epochs = S.epochs := rfl
-  have hacceptedQ : (coreStep S H (.acceptance i a b)).expanded.accepted =
-      (fun j x c => H.core.accepted j x c ∨ (j = i ∧ x = a ∧ c = b)) := rfl
-  have hproposedQ : (coreStep S H (.acceptance i a b)).expanded.proposed = H.core.proposed := rfl
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · refine {
-      order := by simpa only [hltQ] using horder
-      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
-      free := ?_
-      previous := ?_
-      proposal := by
-        intro j d hprop
-        have hprop' : H.core.proposed j d := hprop
-        obtain ⟨q', hq', hpromises', hmax'⟩ := hproposal j d hprop'
-        refine ⟨q', hq', ?_, ?_⟩
-        · intro x hx
-          rcases hpromises' x hx with hp | hp
-          · exact Or.inl hp
-          · exact Or.inr hp
-        · intro hbound'
-          obtain ⟨m, hm, hmax, hval⟩ := hmax' hbound'
-          exact ⟨m, hm, hmax, hval⟩
-      acceptance := ?_
-      choiceEpoch := by
-        intro j d hchosen
-        have hchosen' : H.core.chosen j d := hchosen
-        exact hchoiceEpoch j d hchosen'
-      choice := by
-        intro j d hchosen
-        have hchosen' : H.core.chosen j d := hchosen
-        obtain ⟨q, hq, hacc⟩ := hchoice j d hchosen'
-        refine ⟨q, hq, ?_⟩
-        intro x hx
-        simp only [hacceptedQ]
-        exact Or.inl (hacc x hx)
-      nonemptyI := by simpa only [htopologyQ] using hnonemptyI
-      nonemptyII := by simpa only [htopologyQ] using hnonemptyII
-    }
-    · intro j x d c hp hltc hacc
-      have hacc' : H.core.accepted j x c ∨ (j = i ∧ x = a ∧ c = b) := hacc
-      rcases hacc' with hacc' | ⟨hji, hxa, hcb⟩
-      · rw [hltQ, ← hlt] at hltc
-        have hp' : H.expanded.promisedFree j x d := hp
-        exact hc.free j x d c hp' hltc hacc'
-      · rw [hltQ] at hltc
-        rw [hji, hxa] at hp
-        rw [hcb] at hltc
-        have hp' : H.expanded.promisedFree i a d := hp
-        rcases freeLe d hp' with heq | hlt'
-        · subst d
-          exact (horder.2.2.1 b) hltc
-        · exact (horder.2.2.1 d) (horder.2.1 d b d
-            (by simpa only [hlt] using hlt') hltc)
-    · intro j x d k hp
-      have hp' : H.core.promisedPrev j x d k := hp
-      have old := hprevious j x d k hp'
-      refine ⟨old.1, ?_, ?_⟩
-      · exact Or.inl old.2.1
-      · intro e hce heb hacc
-        have hacc' : H.core.accepted j x e ∨ (j = i ∧ x = a ∧ e = b) := hacc
-        rcases hacc' with hacc' | ⟨hji, hxa, hcb⟩
-        · exact old.2.2 e hce heb hacc'
-        · rw [hji, hxa] at hp'
-          rw [hcb] at hce heb
-          rcases boundLe d k hp' with heq | hlt'
-          · subst d
-            exact (horder.2.2.1 b) heb
-          · exact (horder.2.2.1 b) (horder.2.1 b d b
-              heb (by simpa only [hlt] using hlt'))
-    · intro j x d hacc
-      have hacc' : H.core.accepted j x d ∨ (j = i ∧ x = a ∧ d = b) := hacc
-      rcases hacc' with hacc' | ⟨hji, _, hdb⟩
-      · exact hacceptance j x d hacc'
-      · rw [hji, hdb]
-        exact proposed
-
-  · exact heras
-  · intro j x c hs
-    have hs' : H.suffix j x c := hs
-    refine ⟨?_, ?_⟩
-    · exact (hsuffix j x c hs').1
-    · intro j' c' hjj' hltc' hacc
-      have hacc' : H.core.accepted j' x c' ∨ (j' = i ∧ x = a ∧ c' = b) := hacc
-      rcases hacc' with hacc' | ⟨hj'i, hxa, hc'b⟩
-      · exact (hsuffix j x c hs').2 j' c' hjj' hltc' hacc'
-      · subst j'
-        subst x
-        subst c'
-        have hp' : H.expanded.promisedFree i a c := Or.inr ⟨j, hjj', hs'⟩
-        rcases freeLe c hp' with heq | hltcb
-        · subst c
-          exact (horder.2.2.1 b) hltc'
-        · exact (horder.2.2.1 b) (horder.2.1 b c b
-            hltc' (by simpa only [hlt] using hltcb))
-  · intro j x c hp
-    exact hfree0 j x c hp
-  · intro j x c d hp
-    exact hbound0 j x c d hp
-
+    refine ⟨h0.1, ?_⟩
+    intro j' c' hjj hlt' hacc
+    rcases hacc with hacc | ⟨hji, hxa, hcb⟩
+    · exact h0.2 j' c' hjj hlt' hacc
+    · have hjj' : j + (j' - j) = j' := Nat.add_sub_cancel' hjj
+      have hexp : H.expanded.promisedFree j' x c := by
+        have h1 := Pipeline.suffix_unbounded hs (j' - j)
+        rw [hjj'] at h1
+        exact h1
+      have haccb : (update S H.expanded (.acceptance i a b)).accepted j' x c' :=
+        Or.inr ⟨hji, hxa, hcb⟩
+      exact hcore.free j' x c c' hexp hlt' haccb
+  exact coreStep_inv hcore (eras_frame hepochs h) hsuffix
+    (free_frame hepochs h (fun _ _ _ h => h))
+    (bound_frame hepochs h (fun _ _ _ _ h => h))
 /-- A choice core event preserves the pipeline invariant when a phase-II quorum
 of the slot's epoch has accepted the ballot and the slot's epoch is at most
 one above the ballot's era. -/ 
@@ -718,119 +351,13 @@ theorem pChoice_inv {S : StaticProtocol A B V} {H : Pipeline A B V}
     (epoch : S.epochs.slot i ≤ S.epochs.ballot b + 1) :
     (coreStep S H (.choice i b)).Inv := by
   rcases aligned with ⟨hlt, htopology, hepochs⟩
-  have hc := h.core
-  have horder : WellFounded H.core.lt ∧
-      (∀ x y z, H.core.lt x y → H.core.lt y z → H.core.lt x z) ∧
-      (∀ x, ¬ H.core.lt x x) ∧
-      (∀ x y, H.core.lt x y ∨ x = y ∨ H.core.lt y x) := hc.order
-  rw [hlt] at horder
-  have hmono : ∀ x y, H.core.lt y x → H.core.epochs.ballot y ≤ H.core.epochs.ballot x :=
-    hc.ballotEraMono
-  rw [hlt, hepochs] at hmono
-  have hprevious : ∀ j x d k, H.core.promisedPrev j x d k →
-      H.core.lt k d ∧ H.core.accepted j x k ∧
-      ∀ e, H.core.lt k e → H.core.lt e d → ¬ H.core.accepted j x e := hc.previous
-  rw [hlt] at hprevious
-  have hproposal : ∀ j d, H.core.proposed j d → ∃ q,
-      H.core.topology.QI (H.core.epochs.ballot d) q ∧
-      (∀ x, q x → H.expanded.promisedFree j x d ∨ ∃ c, H.core.promisedPrev j x d c) ∧
-      ((∃ x c, q x ∧ H.core.promisedPrev j x d c) →
-        ∃ m, (∃ x, q x ∧ H.core.promisedPrev j x d m) ∧
-          (∀ x c, q x → H.core.promisedPrev j x d c → ¬ H.core.lt m c) ∧
-          H.core.value j d = H.core.value j m) := hc.proposal
-  rw [htopology, hepochs, hlt] at hproposal
-  have hacceptance : ∀ j x d, H.core.accepted j x d → H.core.proposed j d := hc.acceptance
-  have hchoiceEpoch : ∀ j d, H.core.chosen j d →
-      H.core.epochs.slot j ≤ H.core.epochs.ballot d + 1 := hc.choiceEpoch
-  rw [hepochs] at hchoiceEpoch
-  have hchoice : ∀ j d, H.core.chosen j d → ∃ q,
-      H.core.topology.QII (H.core.epochs.slot j) q ∧
-      ∀ x, q x → H.core.accepted j x d := hc.choice
-  rw [htopology, hepochs] at hchoice
-  have hnonemptyI : ∀ e q, H.core.topology.QI e q → ∃ x, q x := hc.nonemptyI
-  have hnonemptyII : ∀ e q, H.core.topology.QII e q → ∃ x, q x := hc.nonemptyII
-  rw [htopology] at hnonemptyI hnonemptyII
-  have heras : ∀ x y, x ≤ y → S.epochs.slot x ≤ S.epochs.slot y := by
-    have h0 := h.eras
-    rw [hepochs] at h0
-    exact h0
-  have hfree0 : ∀ j x c, H.core.promisedFree j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.free
-    rw [hepochs] at h0
-    exact h0
-  have hbound0 : ∀ j x c d, H.core.promisedPrev j x c d →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) := by
-    have h0 := h.bound
-    rw [hepochs] at h0
-    exact h0
-  have hsuffix : ∀ j x c, H.suffix j x c →
-      S.epochs.ballot c ≤ S.epochs.slot (min j H.known) ∧
-      ∀ j' c', j ≤ j' → S.order.lt c' c → ¬ H.core.accepted j' x c' := by
-    have h0 := h.suffix
-    rw [hepochs, hlt] at h0
-    exact h0
-  have hltQ : (coreStep S H (.choice i b)).expanded.lt = S.order.lt := rfl
-  have htopologyQ : (coreStep S H (.choice i b)).expanded.topology = S.topology := rfl
-  have hepochsQ : (coreStep S H (.choice i b)).expanded.epochs = S.epochs := rfl
-  have hchosenQ : (coreStep S H (.choice i b)).expanded.chosen =
-      (fun j c => H.core.chosen j c ∨ (j = i ∧ c = b)) := rfl
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · refine {
-      order := by simpa only [hltQ] using horder
-      ballotEraMono := by simpa only [hltQ, hepochsQ] using hmono
-      free := by
-        intro j x d c hp hltc hacc
-        rw [hltQ, ← hlt] at hltc
-        have hp' : H.expanded.promisedFree j x d := hp
-        exact hc.free j x d c hp' hltc hacc
-      previous := by
-        intro j x d k hp
-        have hp' : H.core.promisedPrev j x d k := hp
-        exact hprevious j x d k hp'
-      proposal := by
-        intro j d hprop
-        have hprop' : H.core.proposed j d := hprop
-        obtain ⟨q', hq', hpromises', hmax'⟩ := hproposal j d hprop'
-        refine ⟨q', hq', ?_, ?_⟩
-        · intro x hx
-          rcases hpromises' x hx with hp | hp
-          · exact Or.inl hp
-          · exact Or.inr hp
-        · intro hbound'
-          obtain ⟨m, hm, hmax, hval⟩ := hmax' hbound'
-          exact ⟨m, hm, hmax, hval⟩
-      acceptance := by
-        intro j x d hacc
-        have hacc' : H.core.accepted j x d := hacc
-        exact hacceptance j x d hacc'
-      choiceEpoch := ?_
-      choice := ?_
-      nonemptyI := by simpa only [htopologyQ] using hnonemptyI
-      nonemptyII := by simpa only [htopologyQ] using hnonemptyII
-    }
-    · intro j d hchosen
-      have hchosen' : H.core.chosen j d ∨ (j = i ∧ d = b) := hchosen
-      rcases hchosen' with hchosen' | ⟨hji, hdb⟩
-      · exact hchoiceEpoch j d hchosen'
-      · rw [hji, hdb]
-        exact epoch
-    · intro j d hchosen
-      have hchosen' : H.core.chosen j d ∨ (j = i ∧ d = b) := hchosen
-      rcases hchosen' with hchosen' | ⟨hji, hdb⟩
-      · obtain ⟨q, hq, hacc⟩ := hchoice j d hchosen'
-        exact ⟨q, hq, hacc⟩
-      · rw [hji, hdb]
-        exact ⟨q, quorum, votes⟩
-
-  · exact heras
-  · intro j x c hs
-    exact hsuffix j x c hs
-  · intro j x c hp
-    exact hfree0 j x c hp
-  · intro j x c d hp
-    exact hbound0 j x c d hp
-
+  have hcore : (update S H.expanded (.choice i b)).CoreInv :=
+    (choice_inv (Pipeline.core_inv h) (expanded_aligned hlt htopology hepochs)
+      quorum votes epoch).core
+  exact coreStep_inv hcore (eras_frame hepochs h)
+    (suffix_frame hlt hepochs h (fun _ _ _ h => h))
+    (free_frame hepochs h (fun _ _ _ h => h))
+    (bound_frame hepochs h (fun _ _ _ _ h => h))
 /-- One guarded pipeline event step. Each constructor carries exactly the
 guards of the corresponding pipeline transition theorem. -/ 
 inductive PGStep (S : StaticProtocol A B V) :
